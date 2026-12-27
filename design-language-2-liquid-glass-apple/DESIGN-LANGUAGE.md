@@ -551,7 +551,7 @@ Pricing as .ui-list · questions as <details> in .ui-list · footer as Footnote
 For the glass itself, the checklist in Design Language 1, chapter 12, applies in addition.
 
 ## 19. Limits
-- Full refraction exists in Chromium. Safari 26.4+ and Firefox refract buttons and plates over areas with `data-lg-mirror`, as well as open menus and the dragged lens, and fixed bars via `data-lg-mirror="page"`. The example app does not use `page` because of its soft scroll edge: bars, sidebar and sheets show blur, saturation and specular edge there, as does everything in older Safari. Overview in Design Language 1, chapter 11. Not tested on a real iPhone. The rules here do not depend on it.
+- Full refraction exists in Chromium. Safari 26.4+ refracts buttons and plates over areas with `data-lg-mirror`, as well as open menus and the dragged lens; bars, sidebar and sheets show blur, saturation and specular edge there, as does everything in Firefox. Overview in Design Language 1, chapter 11. Not tested on a real iPhone. The rules here do not depend on it.
 - The tone of the glass comes from `data-lg-bg` or the system theme, not from the pixels beneath.
 - With text-only enlargement (not page zoom), tab titles and glass button text stay in px.
 - The behavior (dialog, history, search) is in the script of `example.html`, not in a library. In frameworks, adopt the sequences from chapters 7 and 8, call `LiquidGlass.init(element)` after inserting, and never remove a `.lg` as a direct child of a container, but together with its wrapper.

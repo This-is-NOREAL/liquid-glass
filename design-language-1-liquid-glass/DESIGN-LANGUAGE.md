@@ -306,7 +306,7 @@ Keyboard focus: 3 px accent ring outside the edge. Hit area ≥ 44 px. Copies in
 <link rel="stylesheet" href="liquid-glass.css">
 <script src="liquid-glass.js" defer></script>
 
-<section data-lg-bg="dark busy" data-lg-mirror> … content … </section>   <!-- what lies underneath; mirror: refract in Safari and Firefox too; ="page": also under fixed bars -->
+<section data-lg-bg="dark busy" data-lg-mirror> … content … </section>   <!-- what lies underneath; mirror: refract in Safari too -->
 
 <button class="lg">Regular</button>
 <button class="lg" data-lg="tint" style="--lg-tint:#b02bd0">Main action</button>
@@ -326,11 +326,11 @@ Keyboard focus: 3 px accent ring outside the edge. Hit area ≥ 44 px. Copies in
 | `data-lg` | `regular` (default), `clear`, `tint`, `lens` |
 | `data-lg-tone` | force `light` / `dark`; otherwise automatic. On a menu: its own tone instead of that of its button |
 | `data-lg-bg` (area) | `light` / `dark`, plus `busy` (text, patterns) or `plain` |
-| `data-lg-mirror` (area) | Safari 26.4+ and Firefox: glass above this area truly refracts it (see below). With the value `page`, glass that stays put while scrolling (`fixed`, `sticky`) does too. Set it on a wrapper around the entire content or on each section; the bar itself is best placed outside. `<html data-lg-mirrors="off">` switches it off, `on` forces it |
+| `data-lg-mirror` (area) | Safari 26.4+: glass above this area truly refracts it (see below). `<html data-lg-mirrors="off">` switches it off, `on` forces it |
 | `data-lg-dim` | dim Clear: 35% without a value, `soft` 15% |
 | `--lg-strength` | strength of the refraction, 0 to 2, default 1. When changed on `:root`, everything follows immediately; when changed on a single element, call `LiquidGlass.refresh(el)` afterwards |
 | `data-lg-optics` | JSON, overrides `bevel` (px), `zoom` (< 1 shrinks), `fold`, `edge`, `swell`, `side`, `disp` |
-| `<html data-lg-warps="off">` | do not refract symbols in the lens in WebKit and Firefox; they then lie above it |
+| `<html data-lg-warps="off">` | do not refract symbols in the lens in WebKit; they then lie above it |
 | `--lg-active` | color of the selection, can be overridden per tone |
 | `data-lg-blob` + `data-lg-k` | merged shape: `[[x,y,w,h,r],…]` in px, the element needs a fixed size |
 | `lg-off` | hidden state (sheet, dialog); removing the class makes the glass appear |
@@ -359,19 +359,19 @@ Size and radius are observed; the map is rebuilt and only swapped in once it has
 | | Buttons, plates | Bars, search, menu | Dragged lens |
 |---|---|---|---|
 | Chrome, Edge (desktop, Android) | true refraction | true refraction | symbols and background refracted |
-| Safari 26.4+, all iOS browsers from then on, Firefox | true refraction of a mirror copy if the area carries `data-lg-mirror` | menu: true refraction of the mirror copy once it has settled; bars and search with `data-lg-mirror="page"`, otherwise fallback | symbols and track refracted; band at the top and bottom only via `data-lg-mirror` |
+| Safari 26.4+ and all iOS browsers from then on | true refraction of a mirror copy if the area carries `data-lg-mirror` | menu: true refraction of the mirror copy once it has settled; bars and search: fallback | symbols and track refracted; band at the top and bottom only via `data-lg-mirror` |
 | Older Safari | fallback | fallback | symbols and track refracted if the browser test succeeds; otherwise symbols above the lens |
+| Firefox | fallback | fallback | symbols above the lens |
 
 Fallback (`html[data-lg-refracts=false]`) = blur, saturation, specular edge, shadow. It looks good, but it is **not** lensing. Call it what it is, do not hide it.
 
-WebKit and Firefox do not support `url()` in `backdrop-filter`, but they do in the ordinary `filter` on an element's own content. So there the script refracts copies:
+WebKit does not support `url()` in `backdrop-filter`, but it does in the ordinary `filter` on an element's own content. So there the script refracts copies:
 - **Lens:** a copy of the symbols or the track inside the lens, with the original cut out (the same in Chromium). The script checks once with a test image whether the filter works. The overhanging rim additionally shows a mirror copy of the page.
-- **Mirror copy:** a copy of the marked area inside the glass, aligned exactly, passed through the same map. Applies to buttons and plates that lie entirely on the area and scroll with it. An open menu only gets its mirror copy at the end of the motion, otherwise it would stutter; from a fixed bar without `page` only while the page is at the top (after that, the scroll edge lies in between), and never from a dialog. Not for merged shapes, glass within glass, or glass over 100,000 px².
-- **Fixed bars** refract all areas with `data-lg-mirror="page"` that currently lie beneath them. While scrolling, only `left` and `top` of the copy change, in the scroll event itself; nothing is rebaked. While the page moves, WebKit and Firefox refract with a single sample instead of four; the anti-aliased version returns 250 ms after the last scroll event. On touch devices in Safari the page scrolls on its own thread, so the copy is placed where the page will be one and a half frames later (`<html data-lg-ahead="25">` sets the lead in ms). Between our 60 frames a second a scroll timeline moves the refracted picture along with the page; it is 24 px taller than the glass on both sides, so its edge never shows (`<html data-lg-glide="0">` turns this off, up to 1 sets how far it moves along, 0.6 by default: a balance between a smooth picture and a steady lens). It also follows the page through the rubber-band bounce. Once the page moves faster than 3 px/ms the copy disappears within two frames and leaves the plain, clear glass, which the browser keeps in step by itself; the refraction returns softly below 2 px/ms. Next to the area (overscrolling in iOS) the real background shows through, so nothing flickers there. Other glass on the page, such as tinted buttons, is visible in this copy. The copy does not know about a blur or gradient edge between content and bar: leave out `page` there.
-- The copy sits in the shadow DOM: no duplicate text or ids. For buttons and menus, other glass in it stays empty; input fields, video and canvas always stay empty. Text, images, class, style and size of the area are observed, as is the end of transitions; running animations and inner scroll positions are not. Expensive copies are only renewed after scrolling. At most 400 elements per area, 1500 with `page`; if a wrapper is larger, the `page` areas inside it apply.
-- **Detection** of mirror support: Firefox, and WebKit with `display: grid-lanes`. From 26.4, Safari closes the gaps in `feDisplacementMap` **[W1]**. Filters outside the screen can leave black boxes there **[W2]**, so the script only attaches them to visible glass.
+- **Mirror copy:** a copy of the marked area inside the glass, aligned exactly, passed through the same map. Applies to buttons and plates that lie entirely on the area and scroll with it. An open menu only gets its mirror copy at the end of the motion, otherwise it would stutter; from a fixed bar only while the page is at the top (after that, the scroll edge lies in between), and never from a dialog. Not for fixed bars (the copy would visibly lag behind while scrolling), merged shapes, glass within glass, or glass over 100,000 px².
+- The copy sits in the shadow DOM: no duplicate text or ids. Other glass, input fields, video and canvas stay empty in it. Text, images, class, style and size of the area are observed; animations and inner scroll positions are not. At most 400 elements per area.
+- **Detection** of mirror support: WebKit with `display: grid-lanes`. From 26.4, Safari closes the gaps in `feDisplacementMap` **[W1]**. Filters outside the screen can leave black boxes there **[W2]**, so the script only attaches them to visible glass.
 - **Cost:** with software rendering, dragging the bar lens takes about one and a half times as long per frame as a lens without refracted symbols.
-- **Tested** in WebKitGTK 2.52, Firefox 162 and Chromium, bars also while scrolling (deviation of the copy below 0.3 px in every frame). Scrolling was also tried by hand on an iPhone: on fast swipes a slight offset can remain, because iOS scrolls independently of the script. **Not** tested: detection in the individual Safari versions.
+- **Tested** in WebKitGTK 2.52 at a pixel density of 3 and in Chromium. **Not** tested on a real iPhone: appearance, smoothness, and detection in the individual Safari versions. Picture: `../comparison/refraction-vs-reference.jpg`.
 
 ---
 

@@ -10,14 +10,7 @@ Two design languages for the web in the style of Apple's Liquid Glass.
 
 To run it locally, start `python3 -m http.server` in this folder and open the pages in your browser.
 
-Refraction works out of the box in Chrome and Edge. In Safari 26.4 and later (including iPhone and iPad) and in Firefox it works when the content carries `data-lg-mirror="page"`:
-
-```html
-<main data-lg-mirror="page"> … content … </main>
-<header style="position:fixed"><nav class="lg"> … </nav></header>
-```
-
-Older versions of Safari show a simpler look without refraction.
+Full refraction works in Chrome and Edge. Safari and Firefox show a simpler look.
 
 `liquid-glass.css` and `liquid-glass.js` exist three times and must stay identical. The source is `design-language-1-liquid-glass/`.
 

@@ -1,15 +1,14 @@
 /* Liquid Glass – edge refraction, lenses, press and menu for .lg, no dependencies.
    One map per size/radius: distance to the edge -> displacement -> feDisplacementMap in the backdrop-filter.
    Only Chromium renders url() in backdrop-filter; elsewhere the CSS fallback remains (blur + saturation + fine rim).
-   Safari 26.4+ and Firefox still refract for real via [data-lg-mirror]: on a copy of the background inside the glass (see reflect). */
+   Safari 26.4+ still refracts for real via [data-lg-mirror]: on a copy of the background inside the glass (see reflect). */
 (() => {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
   const refracts = !!window.chrome && /Chrome\/\d+/.test(navigator.userAgent) && CSS.supports('backdrop-filter', 'url(#a)');
   const root = document.documentElement;
-  /* Who can refract copies: Firefox, and WebKit from Safari 26.4 (detected by display: grid-lanes), which tiles feDisplacementMap without gaps. <html data-lg-mirrors="on|off"> overrides */
-  const gecko = /Gecko\/\d/.test(navigator.userAgent) && CSS.supports('-moz-appearance', 'none'), webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent);
-  const mirrors = !refracts && (root.dataset.lgMirrors ? root.dataset.lgMirrors === 'on' : gecko || webkit && CSS.supports('display', 'grid-lanes'));
+  /* Safari 26.4+ (detected by display: grid-lanes) tiles feDisplacementMap without gaps. <html data-lg-mirrors="on|off"> overrides */
+  const mirrors = !refracts && (root.dataset.lgMirrors ? root.dataset.lgMirrors === 'on' : !window.chrome && /AppleWebKit/.test(navigator.userAgent) && CSS.supports('display', 'grid-lanes'));
   const calm = matchMedia('(prefers-reduced-transparency: reduce)');
   const bold = matchMedia('(prefers-contrast: more)');
   const night = matchMedia('(prefers-color-scheme: dark)');
@@ -99,15 +98,15 @@
   /* The browser displaces with 8 bits per axis and without interpolation. Hence four maps at device resolution, each computed with an offset of
      a fraction of a pixel (rotated grid): their average is true 4x antialiasing without any blur. */
   const TAPS = [[-.125, -.375], [.375, -.125], [.125, .375], [-.375, .125]];
-  function makeMap(w, h, H, field, o, inset, pad = 0) {
-    const dpr = clamp(devicePixelRatio, 1, 3), tall = h + 2 * pad, q = Math.min(dpr, Math.sqrt(420000 / (w * tall))), W = Math.ceil(w * q), G = Math.ceil(tall * q);
+  function makeMap(w, h, H, field, o, inset) {
+    const dpr = clamp(devicePixelRatio, 1, 3), q = Math.min(dpr, Math.sqrt(420000 / (w * h))), W = Math.ceil(w * q), G = Math.ceil(h * q);
     const lut = new Float32Array(Math.ceil(H) * 8 + 9).map((_, i) => lens(i / 8, o, o.bevel || H)), flank = o.side ? lut.map((_, i) => lens(i / 8, { ...o, ...o.side }, o.bevel || H)) : lut;
     const max = [...lut, ...flank].reduce((m, v) => Math.max(m, Math.abs(v)), 1) + 1, scale = 2 * max, unit = 255 / scale;
     const urls = TAPS.map(([tx, ty]) => canvas(W, G, D => {
       const P = new Uint32Array(D.buffer), calm = 0xff008080;
       tx /= dpr; ty /= dpr;
       for (let j = 0, i = 0; j < G; j++) for (let k = 0; k < W; k++, i++) {
-        const X = (k + .5) * w / W, Y = pad ? clamp((j + .5) * tall / G - pad, .5, h - .5) : (j + .5) * h / G;   // pad: beyond the edge the refraction of the edge carries on
+        const X = (k + .5) * w / W, Y = (j + .5) * h / G;
         if (X > inset && X < w - inset && Y > inset && Y < h - inset) { P[i] = calm; continue; }
         const [s, nx, ny] = field(X + tx, Y + ty), c = clamp(s, 0, H);
         if (s >= o.bevel) { P[i] = calm; continue; }   // center untouched = razor-sharp
@@ -118,10 +117,10 @@
     }));
     return { urls, scale };
   }
-  const mapFor = (key, w, h, H, field, o, inset, pad = 0) => {
-    if (key) key += '|' + pad + '|' + devicePixelRatio;
+  const mapFor = (key, w, h, H, field, o, inset) => {
+    if (key) key += '|' + devicePixelRatio;
     let m = cache.get(key);
-    if (!m) { m = makeMap(w, h, H, field(), o, inset, pad); if (key) { cache.set(key, m); if (cache.size > 48) cache.delete(cache.keys().next().value); } }
+    if (!m) { m = makeMap(w, h, H, field(), o, inset); if (key) { cache.set(key, m); if (cache.size > 48) cache.delete(cache.keys().next().value); } }
     m.ready ||= Promise.all(m.urls.map(u => { const p = new Image(); p.src = u; return p.decode().catch(() => {}); }));
     return m;
   };
@@ -129,16 +128,12 @@
   const el = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); p.append(e); return e; };
   /* steps = [{ map, power(m) }]: several refractions in a row, each with its own strength (menu: the button edge goes, the menu edge comes).
      Region in percent: maps stretch with the body. f.lgPower(x) sets the strength without a new map. */
-  function makeFilter(steps, disp = 0, hue, ground, lite) {
+  function makeFilter(steps, disp = 0, hue, ground) {
     if (!defs) {
       const svg = el('svg', { width: 0, height: 0, 'aria-hidden': 'true', style: 'position:absolute;pointer-events:none' }, document.body);
       defs = el('defs', {}, svg);
     }
     const f = el('filter', { id: 'lg' + ++uid, x: 0, y: 0, width: '100%', height: '100%', 'color-interpolation-filters': 'sRGB' }, defs), set = [];
-    if (lite) {                                                   // a single sample, for as long as the ground is moving
-      const [{ map }] = steps; el('feImage', { href: map.urls[0], preserveAspectRatio: 'none', result: 'm' }, f);
-      const d = el('feDisplacementMap', { in: 'SourceGraphic', in2: 'm', xChannelSelector: 'R', yChannelSelector: 'G' }, f); f.lgPower = x => d.setAttribute('scale', map.scale * x); f.lgPower(1); return f;
-    }
     const wide = disp > .4, N = wide && refracts ? 6 : 4, taps = [...Array(N).keys()];       // strong color fringe: six samples in Chromium so that it blends smoothly; WebKit computes on the CPU, so four there
     taps.forEach(t => {
       let from = 'SourceGraphic';
@@ -199,10 +194,10 @@
   /* --lg-strength: strength of the refraction. Below 1 the offset gets smaller, above it the curve and the fold get stronger */
   const strength = node => { const v = parseFloat(getComputedStyle(node).getPropertyValue('--lg-strength')); return clamp(isNaN(v) ? 1 : v, 0, 2); };
   const forced = (o, k) => k === 1 ? o : k < 1 ? { ...o, k, disp: o.disp * k } : { ...o, disp: o.disp * k, zoom: o.zoom / (1 + .3 * (k - 1)), fold: Math.min(.7, o.fold * (.5 + .5 * k)), ...(o.swell && { swell: Math.min(.18, o.swell * k) }) };
-  /* Can the browser refract its own content with filter: url()? Chromium can. WebKit and Firefox prove it with a test image: a square must land shifted in the canvas */
+  /* Can the browser refract its own content with filter: url()? Chromium can. WebKit proves it on a test image: a square must land displaced in the canvas */
   let warps = refracts;
   function prove() {
-    if (warps || !(webkit || gecko) || root.dataset.lgWarps === 'off' || !CSS.supports('contain', 'strict')) return;
+    if (warps || window.chrome || !/AppleWebKit/.test(navigator.userAgent) || root.dataset.lgWarps === 'off' || !CSS.supports('contain', 'strict')) return;
     const map = canvas(8, 8, D => { for (let i = 0; i < D.length; i += 4) { D[i] = 255; D[i + 1] = 128; D[i + 2] = 0; D[i + 3] = 255; } }), p = new Image();
     p.onload = async () => {
       const c = document.createElement('canvas'); c.width = 40; c.height = 20; const x = c.getContext('2d', { willReadFrequently: true });
@@ -225,22 +220,21 @@
      copy of that background inside (shadow DOM: invisible to page, search and screen readers), aligned exactly and refracted through the same map.
      Tint and blur are still done by the backdrop-filter above it. ---- */
   const plates = new Map();   // source area -> finished copy
-  const SOLID = 'input, select, textarea, video, canvas, iframe, object', MAXNODES = 400, MAXPAGE = 1500, MAXAREA = 100000;
+  const SOLID = '.lg, input, select, textarea, video, canvas, iframe, object', MAXNODES = 400, MAXAREA = 100000;
   /* Pane that a mirror copy is clipped to: without contain, WebKit adds everything that overflows to the filter region and the map ends up misplaced */
-  const pane = (...n) => { const p = own('div', 'position:absolute;inset:0;overflow:hidden;contain:strict'); p.append(...n); return p; };
+  const pane = n => { const p = own('div', 'position:absolute;inset:0;overflow:hidden;contain:strict'); p.append(n); return p; };
   const own = (tag, css) => { const e = document.createElement(tag); e.style.cssText = css; return e; };
   function bake(src, parts) {                                      // parts: only these children (symbols of a bar), in the color of their surroundings
     const host = own('div', `all:initial;position:absolute;left:0;top:0;width:${src.offsetWidth}px;height:0;overflow:hidden;visibility:hidden`), pairs = [];
     const twin = n => {
       if (n.nodeType === 3) return n.cloneNode(); if (n.nodeType !== 1 || n.matches('script, style, template')) return '';
-      const cs = getComputedStyle(n), glass = n.matches('.lg'); if (cs.display === 'none' || cs.position === 'fixed' || n.matches('.lg-mirror, .lg-echo, .lg-menu') || cs.position === 'sticky' && (glass || n.querySelector('.lg'))) return '';
+      const cs = getComputedStyle(n); if (cs.display === 'none' || cs.position === 'fixed') return '';
       if (n.matches('use')) {                                      // <use> cannot find its symbol inside the shadow DOM: insert the symbol
         const s = document.querySelector(n.getAttribute('href') || '#_'), v = document.createElementNS(NS, 'svg'); if (!s) return '';
         if (s.getAttribute('viewBox')) v.setAttribute('viewBox', s.getAttribute('viewBox')); v.append(...[...s.childNodes].map(k => k.cloneNode(true))); return v;
       }
-      const solid = n.matches(SOLID), c = solid ? document.createElement('div') : n.cloneNode(false); c.removeAttribute('style'); pairs.push([c, cs, solid, n]);
+      const solid = n.matches(SOLID), c = solid ? document.createElement('div') : n.cloneNode(false); c.removeAttribute('style'); pairs.push([c, cs, solid]);
       if (solid) return c;
-      if (n.localName === 'img' && n.complete) { c.loading = 'eager'; c.decoding = 'sync'; }      // already in memory: no flash when swapping
       const extra = p => { const q = getComputedStyle(n, p), t = q.content; if (n.namespaceURI === NS || !t || /^(none|normal)$/.test(t) || q.display === 'none') return ''; const e = document.createElement('span'); if (/^"/.test(t)) e.textContent = t.slice(1, -1); pairs.push([e, q]); return e; };
       c.append(extra('::before'), ...[...n.childNodes].map(twin), extra('::after')); return c;
     };
@@ -248,28 +242,10 @@
     if (parts) copy.append(...parts.map(twin));
     host.attachShadow({ mode: 'open' }).append(copy); document.body.append(host);
     /* only what differs from the browser default is recorded: from top to bottom, so that inherited values are already right */
-    /* level by level, first read everything, then write everything: otherwise the browser recomputes style and layout after every element */
-    const rows = []; for (const p of pairs) { let k = 0; for (let n = p[0]; n.parentNode; n = n.parentNode) k++; (rows[k] ||= []).push(p); }
-    let props; for (const row of rows) row?.map(([c, cs, solid]) => {
+    for (const [c, cs, solid] of pairs) {
       const mine = getComputedStyle(c); let css = '';
-      props ||= [...cs].filter(p => !/^(--|anim|trans(ition|form-o)|persp|content|cursor|(min-|max-)?(inline|block)-size|.*-(inline|block))/.test(p));
-      for (const p of props) { const v = cs.getPropertyValue(p); if (v !== mine.getPropertyValue(p)) css += p + ':' + v + ';'; }
-      return css + 'animation:none;transition:none;will-change:auto;-webkit-backdrop-filter:none;backdrop-filter:none;' + (/auto|scroll/.test(cs.overflow) ? 'overflow:hidden;' : '') + (solid ? 'visibility:hidden;' : '') + (cs.position === 'sticky' ? 'position:relative;inset:auto;' : '');   // nothing may form a layer of its own: otherwise WebKit would drop the whole filter
-    }).forEach((css, i) => { row[i][0].style.cssText = css; });
-    /* WebKit drops the whole filter when a negative z-index sits inside another one. The inner element moves to the front of its parent instead, and its siblings are positioned so they still paint above it */
-    const styles = new Map(pairs), sunk = pairs.filter(([, cs]) => cs.position !== 'static' && cs.zIndex < 0).map(p => p[0]);
-    for (const c of sunk) if (sunk.some(o => o !== c && o.contains(c))) {
-      const up = c.parentNode; c.style.zIndex = 0; if (styles.get(c).position === 'absolute') up.prepend(c);
-      for (const k of [...up.childNodes]) {
-        if (k.nodeType === 3 && k.data.trim()) { const t = document.createElement('span'); t.style.position = 'relative'; k.replaceWith(t); t.append(k); }
-        else if (styles.get(k)?.position === 'static' && ![...k.querySelectorAll('*')].some(n => styles.get(n)?.position === 'absolute')) k.style.position = 'relative';
-      }
-    }
-    /* Topmost margin: in the original it collapses through the area, in the copy it does not. The difference is removed again at the first child */
-    const lead = !parts && pairs.find(([c, cs, , n]) => n?.parentElement === src && /static|relative/.test(cs.position) && cs.float === 'none' && n.offsetHeight);
-    if (lead) {
-      copy.style.cssText += `position:absolute;margin:0;box-sizing:border-box;width:${src.offsetWidth}px`; const [c, cs, , n] = lead, off = n.getBoundingClientRect().top - src.getBoundingClientRect().top - c.getBoundingClientRect().top + copy.getBoundingClientRect().top;
-      if (Math.abs(off) > .4 && /block|flow-root|list-item/.test(getComputedStyle(src).display)) c.style.marginTop = parseFloat(cs.marginTop) + off + 'px';
+      for (const p of cs) if (!/^(anim|trans(ition|form-o)|persp|content|cursor|(min-|max-)?(inline|block)-size|.*-(inline|block))/.test(p)) { const v = cs.getPropertyValue(p); if (v !== mine.getPropertyValue(p)) css += p + ':' + v + ';'; }
+      c.style.cssText = css + 'animation:none;transition:none;will-change:auto;-webkit-backdrop-filter:none;backdrop-filter:none;' + (/auto|scroll/.test(cs.overflow) ? 'overflow:hidden;' : '') + (solid ? 'visibility:hidden;' : '');   // nothing may form a layer of its own: otherwise WebKit would drop the whole filter
     }
     host.remove();
     if (parts) {
@@ -281,125 +257,40 @@
     }
     const base = [src]; while (base[0] && /^(transparent|rgba\(.*, 0\))$/.test(getComputedStyle(base[0]).backgroundColor)) base.unshift(base[0].parentElement);
     copy.style.cssText += `position:absolute;margin:0;right:auto;bottom:auto;box-sizing:border-box;width:${src.offsetWidth}px;height:${src.offsetHeight}px;background-color:${base[0] ? getComputedStyle(base[0]).backgroundColor : 'Canvas'}`;
-    if (base[0] !== src) copy.style.zIndex = 0;                      // ground comes from an ancestor: content with a negative z-index belongs above it, not behind it
     copy.lgSize = src.offsetWidth + 'x' + src.offsetHeight; return copy;
   }
-  /* Rebake: small areas in the next frame. Whatever was expensive waits until scrolling ends and runs at most often enough to take up a sixth of the time */
-  const renew = new Set(), cost = new Map(); let later = 0, scrolled = -1e9;
-  const outdated = src => { if (!plates.has(src)) return; renew.add(src); later ||= setTimeout(again, clamp((cost.get(src) || 0) * 6, 16, 1000)); };
-  const again = () => {
-    if (performance.now() - scrolled < 150 && [...renew].some(s => cost.get(s) > 8)) { later = setTimeout(again, 160); return; }
+  const renew = new Set(); let later = 0;
+  const outdated = src => { renew.add(src); later ||= requestAnimationFrame(() => {
     later = 0; for (const s of renew) plates.set(s, null); const was = new Set(renew); renew.clear(); all.forEach(n => { const st = state.get(n); if (st && (!st.src || was.has(st.src))) draw(n); });
-  };
-  const above = t => { if (t?.closest && !t.closest('.lg, .lg-slider, .lg-switch')) for (let z = t.closest('[data-lg-mirror]'); z; z = z.parentElement?.closest('[data-lg-mirror]')) outdated(z); };
+  }); };
   const srcSize = !refracts && new ResizeObserver(es => es.forEach(({ target: t }) => { const p = plates.get(t); if (p && p.lgSize !== t.offsetWidth + 'x' + t.offsetHeight) outdated(t); }));
-  const srcEdit = !refracts && new MutationObserver(es => { for (const t of new Set(es.map(e => e.target.nodeType === 1 ? e.target : e.target.parentElement))) above(t); });
-  if (!refracts) for (const t of ['transitionend', 'animationend']) addEventListener(t, e => above(e.target), true);   // content that faded in: the copy should show the final state
+  const srcEdit = !refracts && new MutationObserver(es => { for (const e of es) { const t = e.target.nodeType === 1 ? e.target : e.target.parentElement; if (t && !t.closest('.lg, .lg-slider, .lg-switch')) outdated(t.closest('[data-lg-mirror]')); } });
   let awake = false;   // only after loading and one glass per frame: building the page never waits for this
-  const wake = async () => { awake = true; for (const n of [...all]) if (n.closest('[data-lg-mirror]') || floats(n)) { draw(n); await new Promise(r => setTimeout(r, 16)); }
-    if ([...all].some(n => state.get(n)?.prints)) { for (const z of pages()) if (!z.parentElement.closest('[data-lg-mirror=page]')) { plateOf(z); await new Promise(r => setTimeout(r, 16)); } rideAll(true); }   // every area ready before the first scroll
+  const wake = async () => { awake = true; for (const n of [...all]) if (n.closest('[data-lg-mirror]')) { draw(n); await new Promise(r => setTimeout(r, 16)); }
     if (document.querySelector('[data-lg-menu]')) for (const z of document.querySelectorAll('[data-lg-mirror]')) if (z.offsetHeight) { await new Promise(r => setTimeout(r, 120)); plateOf(z); } };   // prepare for menus, otherwise the first opening stutters
   if (mirrors) document.readyState === 'complete' ? setTimeout(wake) : addEventListener('load', () => setTimeout(wake));
   const rebake = () => plates.forEach((_, src) => outdated(src));
   if (!refracts) { document.fonts?.addEventListener('loadingdone', rebake); night.addEventListener('change', rebake); }
   function plateOf(src) {
     if (!plates.has(src)) { srcSize.observe(src); srcEdit.observe(src, { subtree: true, childList: true, characterData: true, attributeFilter: ['class', 'style', 'src', 'hidden'] }); }
-    if (plates.get(src) == null) { const t = performance.now(); plates.set(src, src.querySelectorAll('*').length > (src.dataset.lgMirror === 'page' ? MAXPAGE : MAXNODES) ? 0 : bake(src)); cost.set(src, performance.now() - t); }
+    if (!plates.get(src)) plates.set(src, src.querySelectorAll('*').length > MAXNODES ? 0 : bake(src));
     return plates.get(src);
-  }
-  /* A separate copy for one glass. bare: other glass in it stays empty, otherwise a button would see itself */
-  function printOf(plate, bare) {
-    const c = plate.cloneNode(true); if (bare) for (const g of c.querySelectorAll('.lg')) { g.replaceChildren(); g.style.visibility = 'hidden'; g.style.boxShadow = 'none'; } return c;
-  }
-  /* Glass that stays put above the page (fixed bar). It refracts the areas with data-lg-mirror="page" that currently lie beneath it */
-  const floats = (node, how = /fixed|sticky/) => { for (let n = node; n; n = n.parentElement) if (how.test(getComputedStyle(n).position)) return true; return false; };
-  const pages = () => [...document.querySelectorAll('[data-lg-mirror=page]')].filter(z => z.offsetHeight);
-  /* Rubber-banding: Safari reports a fixed bar as if it moved along with the page, although it stays put on screen. The difference shows on a fixed probe; zero wherever the reported positions are right */
-  let probe;
-  const bounce = () => {
-    const y = scrollY, over = Math.min(0, y) || Math.max(0, y - Math.max(0, root.scrollHeight - innerHeight)); if (!over) return 0;
-    if (!probe?.isConnected) { probe = own('div', 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none'); probe.setAttribute('aria-hidden', 'true'); document.body.append(probe); }
-    const off = probe.getBoundingClientRect().top - root.getBoundingClientRect().top - y; return clamp(off, Math.min(0, -over), Math.max(0, -over));
-  };
-  /* Move copies along beneath floating glass: only left/top, nothing is rebaked. Next to the area (overscrolling) the copy stays put and the real background shows through */
-  function ride(node, st, all) {
-    const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - node.offsetWidth / 2, y = b.y + b.height / 2 - node.offsetHeight / 2 + lead - (st.fixed ? slip : 0) - PAD, on = [];
-    for (const z of pages()) {
-      const a = z.getBoundingClientRect(); if (!all && (a.bottom < b.top - 200 || a.top > b.bottom + 200) || a.right < b.left || a.left > b.right || on.some(o => o.contains(z))) continue;
-      const plate = plateOf(z); if (!plate) { st.prints.get(z)?.remove(); st.prints.delete(z); continue; }                  // too large: use the areas inside it instead
-      on.push(z); let c = st.prints.get(z);
-      if (c?.plate !== plate) { const n = printOf(plate); n.plate = plate; c ? c.replaceWith(n) : st.pane.append(n); st.prints.set(z, c = n); }
-      const l = (a.x - x).toFixed(2) + 'px', t = (a.y - y).toFixed(2) + 'px'; if (c.lgAt !== l + t) { c.lgAt = l + t; c.style.left = l; c.style.top = t; }
-    }
-    for (const [z, c] of st.prints) if (!on.includes(z)) {   // out of reach: park the copy, cloning it again in the middle of a scroll would stutter
-      if (!z.isConnected || on.some(o => o.contains(z))) { c.remove(); st.prints.delete(z); } else if (c.lgAt) { c.lgAt = ''; c.style.top = '-99999px'; }
-    }
-  }
-  /* In the scroll event itself (same frame) and for a short while after, in case the bar moves by itself */
-  let riding = 0, until = 0, brisk = false, slip = 0;
-  const rideAll = every => { slip = bounce(); for (const n of all) { const st = state.get(n); if (st?.prints && n.isConnected) { ride(n, st, every === true); if (GLIDE) glide(st); } } };
-  const pace = on => { if (brisk !== on) { brisk = on; all.forEach(n => { const st = state.get(n); if (st?.prints) dress(st); }); } };
-  /* No prediction holds in a hard fling. Above 3 px/ms the copy goes within two frames and leaves the plain, clear glass, which the browser keeps in step by itself.
-     It returns softly below 2. Two thresholds, so it never flickers in between */
-  let solid = 1, plain = false;
-  const yieldTo = () => {
-    const v = Math.abs(speed); plain = v > (plain ? 2 : 3);
-    const x = clamp(plain ? 0 : 1, solid - .5, solid + .15); if (x === solid) return; solid = x;
-    for (const n of all) { const st = state.get(n); if (st?.prints) st.mirror.style.opacity = x < 1 ? x.toFixed(3) : ''; }
-  };
-  const coast = () => { if (performance.now() - scrolled > 50) lead = speed = 0; rideAll(); if (touch) yieldTo(); riding = performance.now() < until || solid < 1 ? requestAnimationFrame(coast) : 0; if (!riding) pace(false); };
-  /* Touch devices scroll on their own thread and show our copy a little late. So it is placed where the page will be by then, one and a half frames on, or <html data-lg-ahead="ms">.
-     Speed is the straight line through the last five frames, plus how much it is changing (finger, fling running out). Our clock jitters by milliseconds while frames do not, so steps
-     are rounded to whole frames. Never past either end of the page unless already beyond it */
-  const touch = webkit && navigator.maxTouchPoints > 0; let lead = 0, speed = 0, lastAt = -1e9, frame = 16.7, path = [];
-  const foresee = () => {
-    const y = scrollY, now = performance.now(), dt = now - lastAt, end = root.scrollHeight - innerHeight; if (dt < 4) return;   // several events in one frame count once
-    lastAt = now; const unit = dt < 12 ? 8.33 : 16.67, step = Math.max(1, Math.round(dt / unit)) * unit;
-    if (dt > 70) path = []; else frame = clamp(frame * .8 + step * .2, 8.33, 34);
-    path = [...path.map(([t, v]) => [t - step, v]).slice(-4), [0, y]]; const n = path.length, ahead = parseFloat(root.dataset.lgAhead || frame * 1.5) || 0; lead = speed = 0; if (n < 2) return;
-    let t = 0, d = 0, tt = 0, td = 0; for (const [a, b] of path) { t += a; d += b - y; tt += a * a; td += a * (b - y); }
-    speed = (n * td - t * d) / (n * tt - t * t); let v = speed;
-    if (n > 2) {
-      const c = path[n >> 1], [t0, y0] = path[0], half = -t0 / 2, most = Math.abs(speed) * .004, turn = clamp(((y - c[1]) / -c[0] - (c[1] - y0) / (c[0] - t0)) / half, -most, most);
-      v += turn * (half + ahead / 2); speed += turn * half;
-    }
-    lead = clamp(v * ahead, -200, 200); if (y >= 0 && y <= end) lead = clamp(lead, -y, end - y);
-  };
-  /* We can only redraw 60 times a second, Safari scrolls up to 120 times. In between, a scroll timeline moves the refracted picture with the page on the compositor; every frame of
-     ours puts it back in place. The picture is taller than the glass by PAD on both sides, so its edge never shows. <html data-lg-glide="0 to 1">: how much of the way it moves along, 0 = off */
-  const GLIDE = touch && 'ScrollTimeline' in window ? clamp(parseFloat(root.dataset.lgGlide || .6) || 0, 0, 1) : 0, PAD = GLIDE ? 24 : 0;
-  function glide(st) {
-    const max = Math.max(0, root.scrollHeight - innerHeight), y = clamp(scrollY + lead, 0, max) * GLIDE, s = st.lens.style;
-    if (st.glideMax !== max) { st.glide?.cancel(); st.glideMax = max; st.glide = max ? st.lens.animate({ transform: ['translateY(0px)', `translateY(${-max * GLIDE}px)`] }, { timeline: new ScrollTimeline({ source: root, axis: 'block' }), fill: 'both' }) : null; }
-    s.top = y - PAD + 'px'; s.bottom = -y - PAD + 'px';
-  }
-  if (mirrors) {
-    addEventListener('scroll', e => { if (touch && e.target === document) foresee(); scrolled = performance.now(); until = scrolled + 250; pace(true); rideAll(); riding ||= requestAnimationFrame(coast); }, { passive: true, capture: true });
-    addEventListener('transitionrun', e => { if (e.target.closest && !e.target.closest('[data-lg-mirror]')) { until = performance.now() + 700; riding ||= requestAnimationFrame(coast); } }, true);
-    addEventListener('resize', rideAll);
   }
   /* Safari 26 paints a black box when a filter lies completely off screen (WebKit bug 314999): so it is never attached there */
   const glimpse = mirrors && new IntersectionObserver(es => es.forEach(e => { const st = state.get(e.target); if (st) { st.seen = e.isIntersecting; dress(st); } }));
-  /* In Firefox the backdrop-filter does not see the mirror copy beneath it: there, blur and tint go straight into the filter */
-  const dress = st => { if (!st.lens || !st.mirror) return; const url = brisk && st.prints && st.quick || st.url; st.lens.style.filter = !st.seen || !url ? '' : gecko ? `blur(var(--lg-blur)) ${url} saturate(var(--lg-sat)) brightness(var(--lg-bright))` : url; };
+  const dress = st => { if (st.lens && st.mirror) st.lens.style.filter = st.seen && st.url ? st.url : ''; };
   function reflect(node, w, h, st) {
-    const drop = () => { if (st.mirror) { st.mirror.remove(); glimpse.unobserve(node); } st.mirror = st.src = st.copy = st.prints = st.glideMax = null; return false; };
+    const drop = () => { if (st.mirror) { st.mirror.remove(); glimpse.unobserve(node); } st.mirror = st.src = st.copy = null; return false; };
     if (!mirrors || !awake || calm.matches || bold.matches || w * h > MAXAREA || node.matches('.lg-knob, .lg-seg, [data-lg-blob]') || node.parentElement.closest('.lg')) return drop();
-    const menu = node.matches('.lg-menu'), page = floats(node) && pages().length > 0;
-    if (menu && (open?.menu !== node || !open.full || open.host.closest('dialog') || !page && node.style.position === 'fixed' && scrollY > 4)) return drop();   // above a dialog or a dissolved scroll edge the mirror copy would be wrong
-    if (!page !== !st.prints) drop();
-    const stage = () => { if (!st.mirror) { st.url = ''; st.mirror = add(node, 'lg-mirror'); glimpse.observe(node); st.mirror.inert = true; st.lens = add(st.mirror, ''); st.lens.style.cssText = 'position:absolute;inset:0'; st.lens.attachShadow({ mode: 'open' }); } };   // shape outside, filter inside: refract first, then clip
-    if (page) {
-      if (!st.prints) { stage(); st.prints = new Map(); st.fixed = floats(node, /fixed/); st.pane = pane(); st.lens.shadowRoot.replaceChildren(st.pane); }
-      ride(node, st); if (GLIDE) glide(st); return true;
-    }
-    if (!menu && floats(node)) return drop();                       // without a page mirror the copy would lag behind the background while scrolling
+    const menu = node.matches('.lg-menu');
+    if (menu && (open?.menu !== node || !open.full || open.host.closest('dialog') || node.style.position === 'fixed' && scrollY > 4)) return drop();   // above a dialog or a dissolved scroll edge the mirror copy would be wrong
     const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - w / 2, y = b.y + b.height / 2 - h / 2;      // center: also right while the pressed button grows
     const src = menu ? [...document.querySelectorAll('[data-lg-mirror]')].find(z => { const r = z.getBoundingClientRect(); return r.width && y >= r.y - .5 && y + h <= r.bottom + .5; }) : node.closest('[data-lg-mirror]'), a = src?.getBoundingClientRect();
     if (!a || x < a.x - .5 || y < a.y - .5 || x + w > a.right + .5 || y + h > a.bottom + .5) return drop();
+    if (!menu) for (let n = node; n !== src; n = n.parentElement) if (/fixed|sticky/.test(getComputedStyle(n).position)) return drop();   // would lag behind the background while scrolling
     const plate = plateOf(src); if (!plate) return drop();
-    stage();
-    if (st.plate !== plate || !st.copy) { st.plate = plate; st.copy = printOf(plate, true); st.lens.shadowRoot.replaceChildren(pane(st.copy)); }
+    if (!st.mirror) { st.url = ''; st.mirror = add(node, 'lg-mirror'); glimpse.observe(node); st.mirror.inert = true; st.lens = add(st.mirror, ''); st.lens.style.cssText = 'position:absolute;inset:0'; st.lens.attachShadow({ mode: 'open' }); }   // shape outside, filter inside: refract first, then clip
+    if (st.plate !== plate || !st.copy) { st.plate = plate; st.copy = plate.cloneNode(true); st.lens.shadowRoot.replaceChildren(pane(st.copy)); }
     st.src = src; st.copy.style.left = x - a.x === 0 ? '0' : a.x - x + 'px'; st.copy.style.top = a.y - y + 'px';
     return true;
   }
@@ -408,7 +299,7 @@
   const seen = (at, o, B) => { let s = B; while (s > 0 && s + lens(s, o, B) > at) s -= .25; return s; };
 
   function draw(node) {
-    if (!node.isConnected) { if (!node.matches('.lg-menu')) all.delete(node); state.get(node)?.f?.remove(); state.get(node)?.lite?.remove(); return; }
+    if (!node.isConnected) { if (!node.matches('.lg-menu')) all.delete(node); state.get(node)?.f?.remove(); return; }
     const w = node.offsetWidth, h = node.offsetHeight; if (!w || !h) return;
     const H = Math.min(w, h) / 2, blob = node.dataset.lgBlob, kind = node.dataset.lgKind || node.dataset.lg || 'regular';
     node.dataset.lgSize = H < 40 ? 's' : H < 90 ? 'm' : 'l';
@@ -430,7 +321,7 @@
       node.style.removeProperty('--lg-ref'); delete node.dataset.lgHue; return;
     }
     const o = forced({ ...pre(size), ...JSON.parse(node.dataset.lgOptics || '{}') }, k);
-    const map = st.map = mapFor(blob ? null : form + '|' + k, w, h, size, () => field || rectField(w, h, r, o.bevel ? o.bevel * 1.6 : r), o, blob || !o.bevel ? 1e9 : o.bevel + .3 * r, st.prints ? PAD : 0);
+    const map = st.map = mapFor(blob ? null : form + '|' + k, w, h, size, () => field || rectField(w, h, r, o.bevel ? o.bevel * 1.6 : r), o, blob || !o.bevel ? 1e9 : o.bevel + .3 * r);
     if (kind === 'bar') node.style.setProperty('--lg-band', seen(-node.offsetTop, o, size).toFixed(2) + 'px');
     const fringe = o.disp * clamp(devicePixelRatio - .6, 0, 1);   // the color fringe stays narrower than one pixel
     if (echo) {
@@ -441,11 +332,11 @@
   }
   /* Attach the filter as soon as its maps are decoded; the old one stays until then */
   function wear(node, st, f, ready) {
-    const old = st.f, prev = st.lite, turn = st.turn = (st.turn || 0) + 1;
-    const lite = st.lite = st.prints ? makeFilter([{ map: st.map }], 0, null, null, true) : null; st.f = f; if (st.power !== undefined) f.lgPower(st.power);
+    const old = st.f, turn = st.turn = (st.turn || 0) + 1;
+    st.f = f; if (st.power !== undefined) f.lgPower(st.power);
     return ready.then(() => new Promise(done => requestAnimationFrame(() => {
-      if (turn === st.turn) { if (st.mirror) { st.url = `url(#${f.id})`; st.quick = lite && `url(#${lite.id})`; dress(st); } else if (refracts) node.style.setProperty('--lg-ref', `url(#${f.id})`); node.toggleAttribute('data-lg-hue', node.dataset.lg === 'tint' && !st.mirror); }
-      setTimeout(() => { old?.remove(); prev?.remove(); }, 80); done();
+      if (turn === st.turn) { if (st.mirror) { st.url = `url(#${f.id})`; dress(st); } else if (refracts) node.style.setProperty('--lg-ref', `url(#${f.id})`); node.toggleAttribute('data-lg-hue', node.dataset.lg === 'tint' && !st.mirror); }
+      setTimeout(() => old?.remove(), 80); done();
     })));
   }
   const power = (node, x) => { const st = state.get(node) || {}; state.set(node, st); st.power = x; st.f?.lgPower(x); };
@@ -500,7 +391,7 @@
         const box = own('div', `position:absolute;left:${-P}px;top:${-P}px;width:${w + 2 * P}px;height:${h + 2 * P}px;overflow:hidden;clip-path:${hole(P, P, w, h)}`), seam = own('div', `position:absolute;inset:${P - 1}px;border-radius:999px;border:1px solid var(--lg-seam)`); box.dataset.ring = '';
         for (const src of document.querySelectorAll('[data-lg-mirror]')) {
           const a = src.getBoundingClientRect(); if (a.bottom < b.top - P || a.top > b.bottom + P) continue;
-          const baked = plateOf(src), plate = baked && printOf(baked, true); if (plate) { ring.push([src, plate]); box.append(plate); }
+          const plate = plateOf(src)?.cloneNode(true); if (plate) { ring.push([src, plate]); box.append(plate); }
         }
         box.append(seam); copy.prepend(box);
       }
