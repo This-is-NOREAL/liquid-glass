@@ -339,21 +339,31 @@
   let riding = 0, until = 0, brisk = false, slip = 0;
   const rideAll = every => { slip = bounce(); for (const n of all) { const st = state.get(n); if (st?.prints && n.isConnected) { ride(n, st, every === true); if (glides) glide(st); } } };
   const pace = on => { if (brisk !== on) { brisk = on; all.forEach(n => { const st = state.get(n); if (st?.prints) dress(st); }); } };
-  /* No prediction holds in a fling. The faster the page, the more the copy gives way to the real ground, which the browser keeps in step by itself (1 px/ms: all copy, 2.5: none); it returns softly */
-  let solid = 1;
+  /* No prediction holds in a hard fling. Above 3 px/ms the copy goes within two frames and leaves the plain, clear glass, which the browser keeps in step by itself.
+     It returns softly below 2. Two thresholds, so it never flickers in between */
+  let solid = 1, plain = false;
   const yieldTo = () => {
-    const x = clamp(clamp((2.5 - Math.abs(speed)) / 1.5, 0, 1), solid - .25, solid + .1); if (x === solid) return; solid = x;
+    const v = Math.abs(speed); plain = v > (plain ? 2 : 3);
+    const x = clamp(plain ? 0 : 1, solid - .5, solid + .15); if (x === solid) return; solid = x;
     for (const n of all) { const st = state.get(n); if (st?.prints) st.mirror.style.opacity = x < 1 ? x.toFixed(3) : ''; }
   };
   const coast = () => { if (performance.now() - scrolled > 50) lead = speed = 0; rideAll(); if (touch) yieldTo(); riding = performance.now() < until || solid < 1 ? requestAnimationFrame(coast) : 0; if (!riding) pace(false); };
-  /* Touch devices scroll on their own thread and show our copy a little late. So it is placed where the page will be by then: speed times one and a half frames, or
-     <html data-lg-ahead="ms">. Slow changes of speed are smoothed (the browser reports whole pixels), abrupt ones count at once. Never past either end unless already beyond it */
-  const touch = webkit && navigator.maxTouchPoints > 0; let lead = 0, speed = 0, lastY = 0, lastAt = -1e9, frame = 16.7;
+  /* Touch devices scroll on their own thread and show our copy a little late. So it is placed where the page will be by then, one and a half frames on, or <html data-lg-ahead="ms">.
+     Speed is the straight line through the last five frames, plus how much it is changing (finger, fling running out). Our clock jitters by milliseconds while frames do not, so steps
+     are rounded to whole frames. Never past either end of the page unless already beyond it */
+  const touch = webkit && navigator.maxTouchPoints > 0; let lead = 0, speed = 0, lastAt = -1e9, frame = 16.7, path = [];
   const foresee = () => {
-    const y = scrollY, now = performance.now(), dt = now - lastAt, end = root.scrollHeight - innerHeight; let v = 0; if (dt < 4) return;   // several events in one frame count once
-    lastAt = now; if (dt < 70) { frame = clamp(frame * .8 + dt * .2, 16.7, 34); v = (y - lastY) / dt; }
-    speed += (v - speed) * (v * speed > 0 ? clamp(Math.abs(v - speed) * frame / 6, .3, 1) : 1); lastY = y;
-    lead = clamp(speed * (parseFloat(root.dataset.lgAhead) || (root.dataset.lgAhead ? 0 : frame * 1.5)), -160, 160); if (y >= 0 && y <= end) lead = clamp(lead, -y, end - y);
+    const y = scrollY, now = performance.now(), dt = now - lastAt, end = root.scrollHeight - innerHeight; if (dt < 4) return;   // several events in one frame count once
+    lastAt = now; const unit = dt < 12 ? 8.33 : 16.67, step = Math.max(1, Math.round(dt / unit)) * unit;
+    if (dt > 70) path = []; else frame = clamp(frame * .8 + step * .2, 8.33, 34);
+    path = [...path.map(([t, v]) => [t - step, v]).slice(-4), [0, y]]; const n = path.length, ahead = parseFloat(root.dataset.lgAhead || frame * 1.5) || 0; lead = speed = 0; if (n < 2) return;
+    let t = 0, d = 0, tt = 0, td = 0; for (const [a, b] of path) { t += a; d += b - y; tt += a * a; td += a * (b - y); }
+    speed = (n * td - t * d) / (n * tt - t * t); let v = speed;
+    if (n > 2) {
+      const c = path[n >> 1], [t0, y0] = path[0], half = -t0 / 2, most = Math.abs(speed) * .004, turn = clamp(((y - c[1]) / -c[0] - (c[1] - y0) / (c[0] - t0)) / half, -most, most);
+      v += turn * (half + ahead / 2); speed += turn * half;
+    }
+    lead = clamp(v * ahead, -200, 200); if (y >= 0 && y <= end) lead = clamp(lead, -y, end - y);
   };
   /* <html data-lg-glide>, experimental: a scroll timeline moves the refracted picture with the page on the compositor, at full refresh rate; every frame of ours puts it back in place */
   const glides = 'lgGlide' in root.dataset && 'ScrollTimeline' in window;
