@@ -339,13 +339,19 @@
   let riding = 0, until = 0, brisk = false, slip = 0;
   const rideAll = every => { slip = bounce(); for (const n of all) { const st = state.get(n); if (st?.prints && n.isConnected) { ride(n, st, every === true); if (glides) glide(st); } } };
   const pace = on => { if (brisk !== on) { brisk = on; all.forEach(n => { const st = state.get(n); if (st?.prints) dress(st); }); } };
-  const coast = () => { if (performance.now() - scrolled > 50) lead = speed = 0; rideAll(); riding = performance.now() < until ? requestAnimationFrame(coast) : 0; if (!riding) pace(false); };
+  /* No prediction holds in a fling. The faster the page, the more the copy gives way to the real ground, which the browser keeps in step by itself (1 px/ms: all copy, 2.5: none); it returns softly */
+  let solid = 1;
+  const yieldTo = () => {
+    const x = clamp(clamp((2.5 - Math.abs(speed)) / 1.5, 0, 1), solid - .25, solid + .1); if (x === solid) return; solid = x;
+    for (const n of all) { const st = state.get(n); if (st?.prints) st.mirror.style.opacity = x < 1 ? x.toFixed(3) : ''; }
+  };
+  const coast = () => { if (performance.now() - scrolled > 50) lead = speed = 0; rideAll(); if (touch) yieldTo(); riding = performance.now() < until || solid < 1 ? requestAnimationFrame(coast) : 0; if (!riding) pace(false); };
   /* Touch devices scroll on their own thread and show our copy a little late. So it is placed where the page will be by then: speed times one and a half frames, or
      <html data-lg-ahead="ms">. Slow changes of speed are smoothed (the browser reports whole pixels), abrupt ones count at once. Never past either end unless already beyond it */
-  const touch = webkit && navigator.maxTouchPoints > 0; let lead = 0, speed = 0, lastY = 0, frame = 16.7;
+  const touch = webkit && navigator.maxTouchPoints > 0; let lead = 0, speed = 0, lastY = 0, lastAt = -1e9, frame = 16.7;
   const foresee = () => {
-    const y = scrollY, now = performance.now(), dt = now - scrolled, end = root.scrollHeight - innerHeight; let v = 0;
-    if (dt > 4 && dt < 70) { frame = clamp(frame * .8 + dt * .2, 16.7, 34); v = (y - lastY) / dt; }
+    const y = scrollY, now = performance.now(), dt = now - lastAt, end = root.scrollHeight - innerHeight; let v = 0; if (dt < 4) return;   // several events in one frame count once
+    lastAt = now; if (dt < 70) { frame = clamp(frame * .8 + dt * .2, 16.7, 34); v = (y - lastY) / dt; }
     speed += (v - speed) * (v * speed > 0 ? clamp(Math.abs(v - speed) * frame / 6, .3, 1) : 1); lastY = y;
     lead = clamp(speed * (parseFloat(root.dataset.lgAhead) || (root.dataset.lgAhead ? 0 : frame * 1.5)), -160, 160); if (y >= 0 && y <= end) lead = clamp(lead, -y, end - y);
   };
