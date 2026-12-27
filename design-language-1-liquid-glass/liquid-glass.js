@@ -312,11 +312,18 @@
     const c = plate.cloneNode(true); if (bare) for (const g of c.querySelectorAll('.lg')) { g.replaceChildren(); g.style.visibility = 'hidden'; g.style.boxShadow = 'none'; } return c;
   }
   /* Glas, das ueber der Seite stehen bleibt (feste Leiste). Es bricht die Flaechen mit data-lg-mirror="page", die gerade unter ihm liegen */
-  const floats = node => { for (let n = node; n; n = n.parentElement) if (/fixed|sticky/.test(getComputedStyle(n).position)) return true; return false; };
+  const floats = (node, how = /fixed|sticky/) => { for (let n = node; n; n = n.parentElement) if (how.test(getComputedStyle(n).position)) return true; return false; };
   const pages = () => [...document.querySelectorAll('[data-lg-mirror=page]')].filter(z => z.offsetHeight);
+  /* Rubber-banding: Safari reports a fixed bar as if it moved along with the page, although it stays put on screen. The difference shows on a fixed probe; zero wherever the reported positions are right */
+  let probe;
+  const bounce = () => {
+    const y = scrollY, over = Math.min(0, y) || Math.max(0, y - Math.max(0, root.scrollHeight - innerHeight)); if (!over) return 0;
+    if (!probe?.isConnected) { probe = own('div', 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none'); probe.setAttribute('aria-hidden', 'true'); document.body.append(probe); }
+    const off = probe.getBoundingClientRect().top - root.getBoundingClientRect().top - y; return clamp(off, Math.min(0, -over), Math.max(0, -over));
+  };
   /* Kopien unter schwebendem Glas nachfuehren: nur left/top, nichts wird neu gebacken. Neben der Flaeche (Ueberscrollen) bleibt die Kopie stehen und der echte Grund scheint durch */
   function ride(node, st, all) {
-    const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - node.offsetWidth / 2, y = b.y + b.height / 2 - node.offsetHeight / 2 + lead, on = [];
+    const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - node.offsetWidth / 2, y = b.y + b.height / 2 - node.offsetHeight / 2 + lead - (st.fixed ? slip : 0), on = [];
     for (const z of pages()) {
       const a = z.getBoundingClientRect(); if (!all && (a.bottom < b.top - 200 || a.top > b.bottom + 200) || a.right < b.left || a.left > b.right || on.some(o => o.contains(z))) continue;
       const plate = plateOf(z); if (!plate) { st.prints.get(z)?.remove(); st.prints.delete(z); continue; }                  // zu gross: dann eben die Flaechen darin
@@ -329,16 +336,26 @@
     }
   }
   /* Im Scroll-Ereignis selbst (gleiches Bild) und noch kurz danach, falls die Leiste sich selbst bewegt */
-  let riding = 0, until = 0, brisk = false;
-  const rideAll = every => { for (const n of all) { const st = state.get(n); if (st?.prints && n.isConnected) ride(n, st, every === true); } };
+  let riding = 0, until = 0, brisk = false, slip = 0;
+  const rideAll = every => { slip = bounce(); for (const n of all) { const st = state.get(n); if (st?.prints && n.isConnected) { ride(n, st, every === true); if (glides) glide(st); } } };
   const pace = on => { if (brisk !== on) { brisk = on; all.forEach(n => { const st = state.get(n); if (st?.prints) dress(st); }); } };
   const coast = () => { if (performance.now() - scrolled > 50) lead = speed = 0; rideAll(); riding = performance.now() < until ? requestAnimationFrame(coast) : 0; if (!riding) pace(false); };
-  /* Touch devices scroll on their own thread and show our copy about a frame late. So it is placed where the page will be one frame on, never past either end */
-  const touch = webkit && navigator.maxTouchPoints > 0; let lead = 0, speed = 0, lastY = 0;
+  /* Touch devices scroll on their own thread and show our copy a little late. So it is placed where the page will be by then: speed times one and a half frames, or
+     <html data-lg-ahead="ms">. Slow changes of speed are smoothed (the browser reports whole pixels), abrupt ones count at once. Never past either end unless already beyond it */
+  const touch = webkit && navigator.maxTouchPoints > 0; let lead = 0, speed = 0, lastY = 0, frame = 16.7;
   const foresee = () => {
-    const y = scrollY, now = performance.now(), dt = now - scrolled, v = dt > 4 && dt < 50 ? (y - lastY) / dt : 0; lastY = y;
-    speed = v * speed > 0 ? (v + speed) / 2 : v; lead = clamp(clamp(speed * 16.7, -60, 60), Math.min(0, -y), Math.max(0, root.scrollHeight - innerHeight - y));
+    const y = scrollY, now = performance.now(), dt = now - scrolled, end = root.scrollHeight - innerHeight; let v = 0;
+    if (dt > 4 && dt < 70) { frame = clamp(frame * .8 + dt * .2, 16.7, 34); v = (y - lastY) / dt; }
+    speed += (v - speed) * (v * speed > 0 ? clamp(Math.abs(v - speed) * frame / 6, .3, 1) : 1); lastY = y;
+    lead = clamp(speed * (parseFloat(root.dataset.lgAhead) || (root.dataset.lgAhead ? 0 : frame * 1.5)), -160, 160); if (y >= 0 && y <= end) lead = clamp(lead, -y, end - y);
   };
+  /* <html data-lg-glide>, experimental: a scroll timeline moves the refracted picture with the page on the compositor, at full refresh rate; every frame of ours puts it back in place */
+  const glides = 'lgGlide' in root.dataset && 'ScrollTimeline' in window;
+  function glide(st) {
+    const max = Math.max(0, root.scrollHeight - innerHeight), on = 'lgGlide' in root.dataset, y = on ? clamp(scrollY + lead, 0, max) : 0;
+    if (st.glideMax !== (on ? max : 0)) { st.glide?.cancel(); st.glideMax = on ? max : 0; st.glide = on && max ? st.lens.animate({ transform: ['translateY(0px)', `translateY(${-max}px)`] }, { timeline: new ScrollTimeline({ source: root, axis: 'block' }), fill: 'both' }) : null; }
+    st.lens.style.top = y + 'px'; st.lens.style.bottom = -y + 'px';
+  }
   if (mirrors) {
     addEventListener('scroll', e => { if (touch && e.target === document) foresee(); scrolled = performance.now(); until = scrolled + 250; pace(true); rideAll(); riding ||= requestAnimationFrame(coast); }, { passive: true, capture: true });
     addEventListener('transitionrun', e => { if (e.target.closest && !e.target.closest('[data-lg-mirror]')) { until = performance.now() + 700; riding ||= requestAnimationFrame(coast); } }, true);
@@ -356,8 +373,8 @@
     if (!page !== !st.prints) drop();
     const stage = () => { if (!st.mirror) { st.url = ''; st.mirror = add(node, 'lg-mirror'); glimpse.observe(node); st.mirror.inert = true; st.lens = add(st.mirror, ''); st.lens.style.cssText = 'position:absolute;inset:0'; st.lens.attachShadow({ mode: 'open' }); } };   // aussen Form, innen Filter: erst brechen, dann beschneiden
     if (page) {
-      if (!st.prints) { stage(); st.prints = new Map(); st.pane = pane(); st.lens.shadowRoot.replaceChildren(st.pane); }
-      ride(node, st); return true;
+      if (!st.prints) { stage(); st.prints = new Map(); st.fixed = floats(node, /fixed/); st.pane = pane(); st.lens.shadowRoot.replaceChildren(st.pane); }
+      ride(node, st); if (glides) glide(st); return true;
     }
     if (!menu && floats(node)) return drop();                       // ohne Seitenabbild liefe die Kopie beim Scrollen dem Grund hinterher
     const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - w / 2, y = b.y + b.height / 2 - h / 2;      // Mitte: stimmt auch, waehrend der Knopf gedrueckt waechst
