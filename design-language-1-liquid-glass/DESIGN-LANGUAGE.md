@@ -1,411 +1,411 @@
-# Design Language 1: Liquid Glass (nur das Material)
+# Design Language 1: Liquid Glass (the material only)
 
-Spezifikation für Web-Oberflächen. Gegenstand ist ausschliesslich das Glas. Schrift, Layout, Navigation und die übrigen HIG-Regeln stehen im zweiten Dokument.
+Specification for web interfaces. It covers the glass and nothing else. Type, layout, navigation and the remaining HIG rules are in the second document.
 
-**Kennzeichnung der Aussagen**
-- **[G]** gesehen: aus den Referenzbildern in `../referenzen/` abgeleitet. Die Bilder sind komprimierte Standbilder, alle Masse daraus sind Schätzungen (±20 %).
-- **[A]** dokumentiert: von Apple belegt, Quellen am Ende.
-- **[E]** eigene Entscheidung für das Web, nicht von Apple vorgegeben.
+**How statements are marked**
+- **[G]** seen: derived from the reference images in `../references/`. The images are compressed stills, so all dimensions taken from them are estimates (±20%).
+- **[A]** documented: backed by Apple, sources at the end.
+- **[E]** own decision for the web, not prescribed by Apple.
 
-Umsetzung: `liquid-glass.css`, `liquid-glass.js`. Probe: `probe.html`, Bild davon: `probe.png` (alle Linsen darin gedrückt, das Menü offen). Foto darin: CC0, Nachweis in `../test-website/BILDNACHWEIS.md`.
-
----
-
-## 1. Das Wesen
-
-Liquid Glass ist eine klare, dicke Scheibe mit rund geschliffener Kante. Sie streut den Hintergrund nicht nur, sie **biegt** ihn: Apple nennt das „Lensing“ und stellt es ausdrücklich gegen frühere Materialien, die Licht streuten **[A1]**. Die Form erkennt man an der Kante, nicht an der Füllung. Die Mitte bleibt ruhig, damit Zeichen lesbar sind.
-
-Vier Sätze, an denen man jede Umsetzung misst:
-1. **Am Rand passiert alles, in der Mitte fast nichts** (`01`, `10`, `94`).
-2. **Man sieht hindurch.** Das Glas hat kaum eigene Farbe, es übernimmt die des Hintergrunds, heller und satter (`02`, `86`). Lesbarkeit kommt aus Ton und Hof der Zeichen, nicht aus einer milchigen Fläche.
-3. **In Ruhe still, bei Berührung lebendig**: Die Linse entsteht erst beim Anfassen (`30`, `31`) **[A1, A2]**. Was man drückt, wird grösser, nie kleiner.
-4. **Ein Körper bleibt ein Körper.** Daumen wird Linse, Knopf wird Menü: dieselbe Form verwandelt sich, nichts wird ausgeblendet und durch etwas anderes ersetzt.
-
-Blur + weisse Fläche + Rahmen ist Glassmorphism, nicht Liquid Glass.
+Implementation: `liquid-glass.css`, `liquid-glass.js`. Sample: `sample.html`, picture of it: `sample.png` (with every lens pressed and the menu open). Photo in it: CC0, credit in `../test-website/IMAGE-CREDITS.md`.
 
 ---
 
-## 2. Die optischen Schichten
+## 1. The essence
 
-Von hinten nach vorn. `H` = halbe kurze Seite des Elements in px.
+Liquid Glass is a clear, thick pane with a rounded, polished edge. It does not just scatter the background, it **bends** it: Apple calls this “lensing” and explicitly contrasts it with earlier materials that scattered light **[A1]**. You recognize the shape by its edge, not by its fill. The center stays calm so that symbols remain readable.
 
-| # | Schicht | Regular hell | Regular dunkel | Clear | Getönt | Linse (Ziehen) |
+Four sentences to measure every implementation against:
+1. **Everything happens at the edge, almost nothing in the middle** (`01`, `10`, `94`).
+2. **You can see through it.** The glass has hardly any color of its own; it takes on that of the background, brighter and more saturated (`02`, `86`). Legibility comes from the tone and halo of the symbols, not from a milky surface.
+3. **Still at rest, alive when touched**: the lens only appears when you grab it (`30`, `31`) **[A1, A2]**. Whatever you press gets larger, never smaller.
+4. **One body stays one body.** A thumb becomes a lens, a button becomes a menu: the same shape transforms; nothing is faded out and replaced by something else.
+
+Blur + white surface + border is glassmorphism, not Liquid Glass.
+
+---
+
+## 2. The optical layers
+
+From back to front. `H` = half the short side of the element in px.
+
+| # | Layer | Regular light | Regular dark | Clear | Tinted | Lens (dragging) |
 |---|---|---|---|---|---|---|
-| 1 | Schatten aussen | `0 8px 24px` 12 % + `0 1px 3px` 7 % | 30 % | wie Regular | wie Regular | `0 5px 14px` 14 % + `0 1px 3px` 12 % |
-| 2 | Blur | 0,6 px (Leiste 2 px, Menü und andere grosse Flächen 1 px) | gleich | 0,5 px (`soft`: 0,35, 35 % abgedunkelt: 1,5 px) | 0,6 px | 0 |
-| 3 | Brechung | §2.1 | gleich | gleich, mit Hauch Farbsaum | gleich | gleich, Farbsaum kräftig |
-| 4 | Sättigung / Helligkeit | 1.6 / 1.02 (Leiste 1.7, über Buntem 1.45 / 1.25, Menü 0.95 / 1) | 1.6 / 0.88 (Leiste 1.7 / 0.62, Menü 1.15 / 0.67) | 1.4 / 1 (`soft`: 1.7 / 0.91) | Filter multipliziert mit der Farbe (§3); Rückfall 1.4 / 0.5, über Dunklem 0.9 | 1.05 / 1 |
-| 5 | Füllung | `rgb(250 250 253 / .2)`, Leiste 24 % (über Buntem 34 %), Menü Weiss 38 % | `rgb(28 28 33 / .16)`, Leiste 28 %, Menü `rgb(16 16 22 / .27)` | Weiss 10 % (`soft`: Schwarz 15 %) | keine; Rückfall Farbe 66 %, gedrückt 80 % | Weiss 6 %; Tableiste und Segment im Körper Weiss 58 % (dunkel `rgb(70 73 84)` 50 %), scharf begrenzt an der gebrochenen Leistenkante; darüber und darunter ganz klar |
-| 6 | Innenlicht oben und unten, dazu Dicke: weicher Innenschatten an der Kante, unten stärker (`--lg-depth`) | Weiss 10 %, Dicke `rgb(38 50 86 / .17)` | 5 %, Dicke Weiss 5 % | 8 %, keine Dicke (abgedunkelt 6 %) | aufgehellte Farbe am Rand | dunkler Hauch oben und unten, 8 % (dunkel 20 %) |
-| 7 | Glanzkante: Bogen / Gegenbogen / Flanken | 18 / 12 / 0 % | 26 / 18 / 4 % | 36 / 28 / 6 % (35 % abgedunkelt: 45 / 36) | 42 / 30 / 5 % | oben 40, unten 60 %, Seiten 0 (dunkel 12 / 20) |
-| 8 | Haarlinie aussen 0,5 px | Blaugrau 16 % | Schwarz 28 % | 12 % | 16 % | Schwarz 14 % (dunkel 60 %) |
-| 9 | Hof um Schrift und Zeichen, 2 + 6 px weich (Menü ohne) | Weiss 55 % | Schwarz 50 % | – | – | – |
+| 1 | Outer shadow | `0 8px 24px` 12% + `0 1px 3px` 7% | 30% | like Regular | like Regular | `0 5px 14px` 14% + `0 1px 3px` 12% |
+| 2 | Blur | 0.6 px (bar 2 px, menu and other large surfaces 1 px) | same | 0.5 px (`soft`: 0.35, 35% dimmed: 1.5 px) | 0.6 px | 0 |
+| 3 | Refraction | §2.1 | same | same, with a hint of color fringe | same | same, strong color fringe |
+| 4 | Saturation / brightness | 1.6 / 1.02 (bar 1.7, over colorful content 1.45 / 1.25, menu 0.95 / 1) | 1.6 / 0.88 (bar 1.7 / 0.62, menu 1.15 / 0.67) | 1.4 / 1 (`soft`: 1.7 / 0.91) | filter multiplies with the color (§3); fallback 1.4 / 0.5, over dark content 0.9 | 1.05 / 1 |
+| 5 | Fill | `rgb(250 250 253 / .2)`, bar 24% (over colorful content 34%), menu white 38% | `rgb(28 28 33 / .16)`, bar 28%, menu `rgb(16 16 22 / .27)` | white 10% (`soft`: black 15%) | none; fallback color 66%, pressed 80% | white 6%; tab bar and segment have white 58% in the body (dark `rgb(70 73 84)` 50%), sharply bounded at the refracted bar edge; fully clear above and below |
+| 6 | Inner light at top and bottom, plus thickness: soft inner shadow at the edge, stronger at the bottom (`--lg-depth`) | white 10%, thickness `rgb(38 50 86 / .17)` | 5%, thickness white 5% | 8%, no thickness (dimmed 6%) | brightened color at the edge | dark hint at top and bottom, 8% (dark 20%) |
+| 7 | Specular edge: arc / counter-arc / flanks | 18 / 12 / 0% | 26 / 18 / 4% | 36 / 28 / 6% (35% dimmed: 45 / 36) | 42 / 30 / 5% | top 40, bottom 60%, sides 0 (dark 12 / 20) |
+| 8 | Outer hairline 0.5 px | blue-gray 16% | black 28% | 12% | 16% | black 14% (dark 60%) |
+| 9 | Halo around text and symbols, 2 + 6 px soft (none in the menu) | white 55% | black 50% | – | – | – |
 
-Die Zahlen sind **[E]**, abgestimmt auf die folgenden Beobachtungen.
+The numbers are **[E]**, tuned to the observations below.
 
-### 2.1 Brechung
+### 2.1 Refraction
 
-**Gesehen [G]**
-- `01`: Eine Rasterlinie, die auf die Kapselkante zuläuft, bleibt bis etwa 75–80 % des Wegs gerade, biegt dann hart ab und läuft der Kante entlang. Band ≈ 20–25 % von `H`. Direkt an der Kante sieht man, was fast in der Mitte liegt: Versatz ≈ 0,9 `H`.
-- `02`: Beim grossen runden Knopf liegt zwischen Kante und Blüte ein Streifen Himmel, obwohl die Blüte dort bis an die Kante reicht. Das Blütenstück selbst sitzt innen fast an seinem wahren Ort; der steile Teil der Kante ist also schmal (≈ 20–35 % von `H`), der Versatz darin aber sehr gross.
-- `10`: Schrift unter der Leiste wird an der Kante sauber abgeschnitten und erscheint innen verschoben, weich und blass.
-- `94` (links; laut Autor nativ) und `11`: Im gezogenen Daumen ist die Spur **kleiner** als draussen (≈ 0,75–0,85-fach), ihr Ende sitzt konzentrisch in der Kapsel, oben und unten erscheint ein Schlitz Hintergrund.
-- `j01` (echte iOS-App, wichtigste Vorlage der Leistenlinse): Zeichen und Schrift biegen sich am Linsenrand und tragen dort Regenbogensäume; der Buchstabe, den der Rand schneidet, geht aussen gerade und weiss weiter. Innen ist alles in Auswahlfarbe, auf das Pixel genau. Oben und unten steht ein gestauchtes Band Hintergrund mit kräftigem Farbsaum. Die Mitte ist klar und unverzerrt, die Kante eine feine **dunkle** Linie ohne weissen Rand.
+**Seen [G]**
+- `01`: A grid line running toward the capsule edge stays straight for about 75–80% of the way, then bends sharply and runs along the edge. Band ≈ 20–25% of `H`. Right at the edge you see what lies almost in the center: offset ≈ 0.9 `H`.
+- `02`: On the large round button there is a strip of sky between the edge and the blossom, although the blossom reaches the edge there. The piece of blossom itself sits almost at its true position inside; so the steep part of the edge is narrow (≈ 20–35% of `H`), but the offset within it is very large.
+- `10`: Text under the bar is cut off cleanly at the edge and appears inside shifted, soft and pale.
+- `94` (left; native according to the author) and `11`: In the dragged thumb, the track is **smaller** than outside (≈ 0.75–0.85×), its end sits concentrically in the capsule, and a slit of background appears at the top and bottom.
+- `j01` (real iOS app, the most important model for the bar lens): Symbols and text bend at the lens edge and carry rainbow fringes there; the letter cut by the edge continues straight and white outside. Inside, everything is in the selection color, exact to the pixel. At the top and bottom there is a compressed band of background with a strong color fringe. The center is clear and undistorted, the edge a fine **dark** line without a white border.
 
-**Modell [E]**: Jedes Glas ist dieselbe Linse, nur verschieden breit. Eine einzige glatte Kurve; zwei Kurven mit Knick dazwischen ergeben Zacken.
+**Model [E]**: Every glass is the same lens, only of a different width. One single smooth curve; two curves with a kink between them produce jagged edges.
 
 ```
-B    = Tiefe der Wölbung in px, innerhalb davon ist das Glas plan
-u    = 1 − Tiefe / B                                      (0 Mitte … 1 Kante)
-S    = max(0, (u − 1 + fold) / fold)²                     weicher Übergang in den Rand
-g(u) = u / (zoom⁵ + (u/.96)⁵)^(1/5) · (1 − S) + edge · S   wohin geschaut wird; bei zoom 1 einfach u statt des Bruchs
-d    = B · (u − g)                                        positiv = nach INNEN abtasten
+B    = depth of the bevel in px, inside it the glass is flat
+u    = 1 − depth / B                                      (0 center … 1 edge)
+S    = max(0, (u − 1 + fold) / fold)²                     soft transition into the rim
+g(u) = u / (zoom⁵ + (u/.96)⁵)^(1/5) · (1 − S) + edge · S   where the eye looks; with zoom 1 simply u instead of the fraction
+d    = B · (u − g)                                        positive = sample INWARD
 ```
-Davor wird der Grund zur Kante hin gestaucht (negativ), ganz aussen läuft der Blick rund zurück nach innen: Das Motiv schliesst sich vor der Kante und spiegelt sich in ihr. Die **Leistenlinse** lässt die Mitte 1:1 und staucht erst ab u = .48 (`swell`: g = u + swell · weiche Stufe). Ihre Flanken haben eigene Werte, nach nx² gemischt: seitlich biegen sich Zeichen, oben und unten läuft die Leistenkante gerade durch.
+Before the rim, the background is compressed toward the edge (negative); at the very outside, the view curves back inward: the subject closes before the edge and is mirrored in it. The **bar lens** leaves the center at 1:1 and only compresses from u = .48 (`swell`: g = u + swell · smooth step). Its flanks have their own values, blended by nx²: at the sides symbols bend, at the top and bottom the bar edge runs straight through.
 
-| Variante | B | zoom | fold | edge | Farbsaum |
+| Variant | B | zoom | fold | edge | Color fringe |
 |---|---|---|---|---|---|
-| regular, tint | min(`H`, 24 + .22 `H`); ab `H` 90 fest 34 px | .7 | .36 | .3 | 0 |
-| clear | `H` | .76 | .25 | .4 | 10 % |
-| Schalter (`H` < 26) | `H` | .7 | .3 | .3 | 50 % |
-| Regler | `H` | 1 | .3 | .68 | 50 % |
-| Leiste, Segment oben und unten | `H` | 1, `swell` .14 | .14 | .02 | 85 % |
-| Leiste, Segment seitlich | `H` | 1, `swell` .03 | .28 | .36 | 85 % |
+| regular, tint | min(`H`, 24 + .22 `H`); from `H` 90 fixed at 34 px | .7 | .36 | .3 | 0 |
+| clear | `H` | .76 | .25 | .4 | 10% |
+| Switch (`H` < 26) | `H` | .7 | .3 | .3 | 50% |
+| Slider | `H` | 1 | .3 | .68 | 50% |
+| Bar, segment top and bottom | `H` | 1, `swell` .14 | .14 | .02 | 85% |
+| Bar, segment sides | `H` | 1, `swell` .03 | .28 | .36 | 85% |
 
-Versatz in px zur Kontrolle (Tiefe als Anteil von B; negativ = nach aussen):
+Offset in px for checking (depth as a share of B; negative = outward):
 
-| Beispiel | B | 0 | 10 % | 25 % | 50 % | 75 % | 100 % |
+| Example | B | 0 | 10% | 25% | 50% | 75% | 100% |
 |---|---|---|---|---|---|---|---|
-| Knopf 44 px, regular | 22 | 15 | 6.7 | −1.6 | −4.1 | −2.3 | 0 |
-| Leiste 62 px, regular | 31 | 22 | 9.3 | −2.2 | −5.7 | −3.3 | 0 |
-| Platte 200 px, regular | 34 | 24 | 10 | −2.5 | −6.3 | −3.6 | 0 |
-| Knopf 128 px, clear | 64 | 38 | 11 | −6.2 | −8.9 | −5 | 0 |
-| Schalterlinse 38 px | 19 | 13 | 4.8 | −2.1 | −3.5 | −2 | 0 |
-| Leistenlinse 76 px, oben | 38 | .8 | −2.2 | −4.4 | −.1 | 0 | 0 |
-| Leistenlinse 76 px, seitlich | 38 | 14 | 3.4 | −1 | 0 | 0 | 0 |
+| Button 44 px, regular | 22 | 15 | 6.7 | −1.6 | −4.1 | −2.3 | 0 |
+| Bar 62 px, regular | 31 | 22 | 9.3 | −2.2 | −5.7 | −3.3 | 0 |
+| Plate 200 px, regular | 34 | 24 | 10 | −2.5 | −6.3 | −3.6 | 0 |
+| Button 128 px, clear | 64 | 38 | 11 | −6.2 | −8.9 | −5 | 0 |
+| Switch lens 38 px | 19 | 13 | 4.8 | −2.1 | −3.5 | −2 | 0 |
+| Bar lens 76 px, top | 38 | .8 | −2.2 | −4.4 | −.1 | 0 | 0 |
+| Bar lens 76 px, side | 38 | 14 | 3.4 | −1 | 0 | 0 | 0 |
 
-`--lg-strength` (0 bis 2, Standard 1) stellt die Brechung insgesamt. Rand, Licht und Schatten bleiben dabei gleich: **Mehr Wirkung kommt aus der Brechung, nie aus einem helleren Rand.**
+`--lg-strength` (0 to 2, default 1) sets the overall refraction. Rim, light and shadow stay the same: **more effect comes from refraction, never from a brighter rim.**
 
-Regeln:
-- Am stärksten bricht die Kante. Gleichmässige Verzerrung über die ganze Fläche ist falsch.
-- Kleine Gläser sind ganz Linse, grosse nur am Rand: In der Platte bleibt der Text über planem Glas.
-- **Linse: Rand faltet, Mitte ist scharf.** Im Regler läuft die Spur in gleicher Dicke gerade durch und weitet sich erst an der Kante weich auf (`a07`, `31`). Die Schalterspur ist innen ≈ 0,72-fach so hoch, darüber und darunter steht je ein helles Band Hintergrund mit runden Enden (`a03`, `a05`).
-- Linsen tasten nie über ihren eigenen Rand hinaus, auch Blau nicht (weiche Grenze). Sonst entstehen Löcher oder farbige Streifen an der Kante.
-- **Die Linse bricht auch die Zeichen von Leiste und Segment** (`j01`). Sie trägt eine Kopie davon in Auswahlfarbe; das Original ist unter ihr ausgeschnitten und steht ausserhalb unverändert. So wechselt die Farbe mitten im Buchstaben, genau an der Kante. In Ruhe liegt nichts verzerrt.
-- Regular wird **zuerst** weichgezeichnet und dann gebrochen, nie danach: Die gebogenen Konturen bleiben scharf.
-- Rechteckige Platten brauchen in den Ecken eine weich drehende Normale, sonst erscheint eine Naht auf der Diagonalen.
+Rules:
+- The edge refracts the most. Even distortion across the whole surface is wrong.
+- Small glasses are lens all the way through, large ones only at the edge: in a plate, text stays above flat glass.
+- **Lens: the rim folds, the center is sharp.** In the slider, the track runs straight through at the same thickness and only widens softly at the edge (`a07`, `31`). The switch track is ≈ 0.72× as tall inside, with a bright band of background with rounded ends above and below it (`a03`, `a05`).
+- Lenses never sample beyond their own edge, not even for blue (soft limit). Otherwise holes or colored stripes appear at the edge.
+- **The lens also refracts the symbols of bar and segment** (`j01`). It carries a copy of them in the selection color; the original is cut out beneath it and stays unchanged outside. That way the color changes in the middle of a letter, exactly at the edge. At rest, nothing is distorted.
+- Regular is blurred **first** and then refracted, never the other way around: the bent contours stay sharp.
+- Rectangular plates need a smoothly rotating normal in the corners, otherwise a seam appears on the diagonal.
 
-### 2.2 Glanzkante
-- **[G]** Etwa 1 px stark, heller als alles darunter. Sie ist **ungleich** hell: stark an zwei gegenüberliegenden Bögen, schwach dazwischen. `02`: hell unten rechts, bei kleinen Knöpfen auch oben. `11`: Linse unten und rechts am hellsten. `62`: Platte rundum fein, oben links am stärksten. `05`: an dicken Glasziffern innen und aussen je eine Lichtkante.
-- **[A1]** Highlights folgen der Geometrie und wandern bei Interaktion.
-- **[E]** Lichtachse fast senkrecht (158°): oben, leicht links ↔ unten, leicht rechts. Die Seiten bleiben deutlich dunkler. Technik: ein Verlauf (Bogen, Flanke, Gegenbogen) auf `::after`, per Maske bis auf 1 px ausgestanzt. Ohne JS. Das Licht bleibt so dünn, dass die Farbe des Grunds überwiegt: Über Buntem ist die Kante eine hellere Stufe **derselben** Farbe, nie eine weisse Linie. Die Linse nimmt stattdessen eine feine dunkle Haarlinie rundum und nur einen Hauch Licht oben und unten. Ein gleichmässig heller Ring ist falsch. `mix-blend-mode` hilft hier nicht: Es schaltet in Chromium das ganze Glas ab.
-- **Messen:** Helligkeit der Kante minus hellerer Nachbar (0–255), Mittel über den Umfang. Vorlagen: `02` 13–22, `a14`/`a18` um 52. Hier, Suchknopf über Bunt: 0,7 bei 1×, 2,8 bei 2×, 0,9 bei 3×. Über Weiss ist die Kante dunkler als der Grund. Ab etwa 35 liest man sie auf bunten Flächen als weissen Rahmen.
+### 2.2 Specular edge
+- **[G]** About 1 px thick, brighter than everything beneath it. Its brightness is **uneven**: strong on two opposite arcs, weak in between. `02`: bright at the bottom right, on small buttons also at the top. `11`: lens brightest at the bottom and right. `62`: plate fine all around, strongest at the top left. `05`: on thick glass digits, one light edge each on the inside and outside.
+- **[A1]** Highlights follow the geometry and travel during interaction.
+- **[E]** The light axis is almost vertical (158°): top, slightly left ↔ bottom, slightly right. The sides stay clearly darker. Technique: one gradient (arc, flank, counter-arc) on `::after`, masked out down to 1 px. No JS. The light stays so thin that the color of the background dominates: over colorful content the edge is a brighter step of **the same** color, never a white line. The lens instead takes a fine dark hairline all around and only a hint of light at the top and bottom. An evenly bright ring is wrong. `mix-blend-mode` does not help here: in Chromium it switches off the entire glass.
+- **Measuring:** brightness of the edge minus the brighter neighbor (0–255), averaged over the perimeter. Models: `02` 13–22, `a14`/`a18` around 52. Here, search button over colorful content: 0.7 at 1×, 2.8 at 2×, 0.9 at 3×. Over white, the edge is darker than the background. From about 35 it reads as a white border on colorful surfaces.
 
-### 2.3 Farbe und Helligkeit
-- **[G]** Clear hellt auf wie ≈ 15 % Weiss: `02` Himmel (91,152,197) → (119,174,218); `23` Wasser (30,126,130) → (44,151,154).
-- **[G]** Regular hell zieht stark zu Weiss: `23` Himmel (89,148,185) → (180,212,233). `40`: selbst Pink wird pastellig.
-- **[G]** Dunkles Regular schwankt: `11` hebt Schwarz auf ≈ (96,92,96), `57` bleibt bei (24,21,30). Wir liegen bewusst nahe `57`, der Rand trägt die Form.
-- **[G]** `86`, Einstellung Clear: Grund wird heller **und** satter. Darum Sättigung > 1.
+### 2.3 Color and brightness
+- **[G]** Clear brightens like ≈ 15% white: `02` sky (91,152,197) → (119,174,218); `23` water (30,126,130) → (44,151,154).
+- **[G]** Regular light pulls strongly toward white: `23` sky (89,148,185) → (180,212,233). `40`: even pink turns pastel.
+- **[G]** Dark Regular varies: `11` lifts black to ≈ (96,92,96), `57` stays at (24,21,30). We deliberately stay close to `57`; the rim carries the shape.
+- **[G]** `86`, Clear setting: the background becomes brighter **and** more saturated. Hence saturation > 1.
 
-### 2.4 Schatten
-- **[A1]** Über Text kräftiger, über hellem Vollton schwächer; grössere Flächen werfen tiefere Schatten.
-- **[E]** Über hellem, leerem Grund gibt es nichts zu brechen. Dort zeigen Haarlinie, Glanzkante, Innenschatten (Dicke) und Schlagschatten das Glas, nicht eine weisse Fläche.
-- **[E]** Drei Stufen: `plain` 7 %, Standard 12 %, `busy` 22 %. Weich und nach unten versetzt, nie farbig oder als hartes Band.
+### 2.4 Shadow
+- **[A1]** Stronger over text, weaker over a light solid color; larger surfaces cast deeper shadows.
+- **[E]** Over a light, empty background there is nothing to refract. There, the hairline, specular edge, inner shadow (thickness) and drop shadow show the glass, not a white surface.
+- **[E]** Three levels: `plain` 7%, default 12%, `busy` 22%. Soft and offset downward, never colored and never a hard band.
 
-### 2.5 Farbsaum (Dispersion)
-- **[G]** In der gezogenen Leistenlinse kräftig: `j01` zeigt oben und unten ein Band in Blau, Rot und Gelb und Säume an gebogenen Buchstaben. Am Schalter fein (`a03`, `a05`), sonst kaum sichtbar (`01`, `94`).
-- **[E]** Farbe entsteht nur, wo stark gebrochen wird und der Grund Kontrast hat: Rot wird schwächer, Blau stärker versetzt. Leiste und Segment 85 %, Schalter und Regler 50 %, Clear 10 %, Regular und Getönt keinen. Auf 1×-Bildschirmen nur 40 % davon, an kleinen Zeichen gar keiner: Dort zerfiele er in farbige Punkte. Die Mitte bleibt farbfrei. Ein aufgemalter Regenbogenrand ist falsch.
+### 2.5 Color fringe (dispersion)
+- **[G]** Strong in the dragged bar lens: `j01` shows a band of blue, red and yellow at the top and bottom and fringes on bent letters. Fine on the switch (`a03`, `a05`), otherwise barely visible (`01`, `94`).
+- **[E]** Color only appears where refraction is strong and the background has contrast: red is shifted less, blue more. Bar and segment 85%, switch and slider 50%, Clear 10%, Regular and Tinted none. On 1× screens only 40% of that, and none at all on small symbols, where it would break up into colored dots. The center stays free of color. A painted-on rainbow border is wrong.
 
-### 2.6 Auflösung der Spiegelung **[E]**
-Chromium verschiebt mit 8 Bit je Achse und ohne Zwischenwerte: Eine einzelne Karte zeigt Treppen, Weichzeichnen dagegen nimmt der Spiegelung die Schärfe. Darum:
-- Karten in Geräteauflösung (1× bis 3×, höchstens 420 000 Pixel je Karte).
-- **Vier Karten je Form**, jede um einen Bruchteil eines Pixels versetzt gerechnet (gedrehtes Raster); das Bild ist ihr Mittel. Das ist echte 4-fach-Kantenglättung und ersetzt jeden Nachweichzeichner.
-- Bei starkem Farbsaum sechs Abtastungen in Chromium, vier in WebKit, dazu 0,55 px Glättung nur im äussersten Band. Weniger zerfällt in einzelne Farbstreifen.
-- Die ruhige Mitte ist in allen vier Karten neutral, also pixelgenau.
-- Karten werden nach Grösse, Radius, Optik und Pixeldichte gemerkt (48 Formen) und bei Zoom oder Bildschirmwechsel neu gerechnet.
+### 2.6 Resolution of the reflection **[E]**
+Chromium displaces with 8 bits per axis and without interpolation: a single map shows stair-stepping, and blurring to hide it costs the reflection its sharpness. Therefore:
+- Maps at device resolution (1× to 3×, at most 420,000 pixels per map).
+- **Four maps per shape**, each computed with an offset of a fraction of a pixel (rotated grid); the picture is their average. This is true 4× antialiasing and replaces any post-blur.
+- For a strong color fringe, six samples in Chromium, four in WebKit, plus 0.55 px of smoothing in the outermost band only. Fewer would break up into individual color stripes.
+- The calm center is neutral in all four maps, so it is pixel-exact.
+- Maps are cached by size, radius, optics and pixel density (48 shapes) and recomputed on zoom or when moving to another screen.
 
 ---
 
-## 3. Varianten
+## 3. Variants
 
-| | Regular (Standard) | Clear | Getönt |
+| | Regular (default) | Clear | Tinted |
 |---|---|---|---|
-| Wann | überall, besonders mit Text, Listen, Menüs | nur über Foto/Video | genau eine Hauptaktion |
-| Verhalten | passt Helligkeit, Schatten und Zeichenfarbe an | **nicht** adaptiv **[A1]** | wie Regular, Farbe je nach Grund verschoben **[A1]** |
-| Zeichen | automatisch dunkel oder hell | weiss, fett, gross | weiss |
-| Bild | `10`, `21`, `23` | `02`, `04`, `22` | `23` (Gelb, Blau, Violett) |
+| When | everywhere, especially with text, lists, menus | only over photo/video | exactly one main action |
+| Behavior | adapts brightness, shadow and symbol color | **not** adaptive **[A1]** | like Regular, color shifts with the background **[A1]** |
+| Symbols | automatically dark or light | white, bold, large | white |
+| Image | `10`, `21`, `23` | `02`, `04`, `22` | `23` (yellow, blue, purple) |
 
-**Clear nur, wenn alle drei gelten [A1]:** (1) über medienreichem Inhalt, (2) Inhalt verträgt eine Abdunkelung, (3) Zeichen darauf sind kräftig und hell. Über hellem Grund empfiehlt Apple eine Abdunkelung von **35 %** **[A3]**: `data-lg-dim`. `04` zeigt sie über Film. Für einzelne grosse Zeichen über mittelhellem Grund (Himmel) reicht `data-lg-dim="soft"` (15 % und kräftigere Sättigung, damit der Grund farbig statt grau wird) **[E]**; `02` dunkelt gar nicht ab, erreicht dort aber keine 3:1.
+**Clear only when all three apply [A1]:** (1) over media-rich content, (2) the content tolerates dimming, (3) the symbols on it are bold and bright. Over a light background, Apple recommends dimming by **35%** **[A3]**: `data-lg-dim`. `04` shows it over film. For individual large symbols over a mid-bright background (sky), `data-lg-dim="soft"` is enough (15% and stronger saturation, so the background turns colorful rather than gray) **[E]**; `02` does not dim at all, but does not reach 3:1 there.
 
-**Regular und Clear nicht mischen [A1]**, also nicht im selben Element-Verbund. (Die Probe zeigt sie nur zum Vergleich nebeneinander.)
+**Do not mix Regular and Clear [A1]**, meaning not within the same group of elements. (The sample shows them side by side only for comparison.)
 
-**Tönung [A1]** nur für wichtigste Aktion; Farbe sonst in den Inhalt. **[E]** Farbglas deckt nicht zu, es **multipliziert**: Ergebnis = Farbe × (0,55 + 0,45 × Grund). Über Weiss steht die reine Farbe, alles Dunklere bleibt darin erkennbar, und heller als die Farbe wird es nie. Weiss auf der Farbe muss also ≥ 4,5:1 haben, dann hält es überall. An der dünnen Kante ist die Farbe heller. Ohne Brechung (§11) gilt der Rückfall: Farbe 66 % über auf 0.5 abgedunkeltem Grund (über Dunklem 0.9).
+**Tint [A1]** only for the most important action; otherwise color belongs in the content. **[E]** Tinted glass does not cover, it **multiplies**: result = color × (0.55 + 0.45 × background). Over white you get the pure color, everything darker stays visible in it, and it never becomes brighter than the color. So white on the color must have ≥ 4.5:1, and then it holds everywhere. At the thin edge the color is lighter. Without refraction (§11) the fallback applies: color 66% over a background darkened to 0.5 (over dark content 0.9).
 
 ---
 
-## 4. Form
+## 4. Shape
 
-- **Kapsel** (`radius = H`) ist die Grundform für Knöpfe, Leisten, Suchfelder; Kreis für einzelne Zeichen (`10`, `15`, `50`). **[A2]** Kapselradius = halbe Höhe.
-- **Konzentrisch [A2], ohne Ausnahme: innerer Radius + Abstand = äusserer Radius.** Der Abstand ist oben, unten und seitlich gleich. Im CSS steht nie eine zweite Zahl, sondern `calc(aussen − Abstand)`:
+- **Capsule** (`radius = H`) is the basic shape for buttons, bars and search fields; a circle for single symbols (`10`, `15`, `50`). **[A2]** Capsule radius = half the height.
+- **Concentric [A2], without exception: inner radius + gap = outer radius.** The gap is the same at the top, bottom and sides. The CSS never holds a second number, but `calc(outer − gap)`:
 
-| Aussen | Abstand | Innen |
+| Outer | Gap | Inner |
 |---|---|---|
-| Tableiste 31 (`--lg-h` 62 / 2) | 4 (`--lg-gap`) | Auswahl, Feld 27 |
-| Segment 22 (44 / 2) | 4 | Daumen 18 |
-| Linse 38 bzw. 31 | 7 bzw. 9 (`--lg-over`) | Leiste 31 bzw. Segment 22: Die Linse ragt an den Enden so weit hinaus wie oben und unten |
-| Schalterspur 14 (28 / 2) | 2 | Daumen 12 |
-| Menü 26 (`--lg-rad`) | 10 | Zeile 16 |
-| Platte 30 | 18 | Titelbild 12 |
-| Farbfläche 42 | 20 | Knopf 22; das Menü daraus hat denselben Radius 22 |
+| Tab bar 31 (`--lg-h` 62 / 2) | 4 (`--lg-gap`) | selection, cell 27 |
+| Segment 22 (44 / 2) | 4 | thumb 18 |
+| Lens 38 or 31 | 7 or 9 (`--lg-over`) | bar 31 or segment 22: at the ends, the lens protrudes as far as it does at the top and bottom |
+| Switch track 14 (28 / 2) | 2 | thumb 12 |
+| Menu 26 (`--lg-rad`) | 10 | row 16 |
+| Plate 30 | 18 | cover image 12 |
+| Color area 42 | 20 | button 22; the menu that grows out of it has the same radius of 22 |
 
-  Fokusring ebenso: Er liegt genau im Abstand (Leiste, Segment), folgt dem Reglerdaumen oder der Schalterspur, und sein Radius ist deren Radius + Abstand.
-- **Platten** (Menü, Sheet) sind abgerundete Rechtecke: 26–36 px **[E]**, gestützt auf `40`, `41`, `62`.
-- Getrennte Gruppen haben Luft dazwischen: Leiste und Suchknopf (`10`, `14`) ≈ 8–12 px.
-- Keine scharfen Ecken, keine Teilflächen, kein Glas bis zum Bildschirmrand gezogen.
+  The same goes for the focus ring: it sits exactly in the gap (bar, segment) or follows the slider thumb or switch track, and its radius is their radius + gap.
+- **Plates** (menu, sheet) are rounded rectangles: 26–36 px **[E]**, based on `40`, `41`, `62`.
+- Separate groups have air between them: bar and search button (`10`, `14`) ≈ 8–12 px.
+- No sharp corners, no partial surfaces, no glass stretched to the edge of the screen.
 
 ---
 
-## 5. Grösse verändert das Material
+## 5. Size changes the material
 
-**[A1]** Wächst Glas, etwa von Knopf zu Menü, wirkt es dicker: tieferer Schatten, deutlichere Brechung, weichere Streuung. Kleine Elemente kippen zwischen hell und dunkel, grosse nicht, weil das ablenken würde. Wechselt das Systemthema, folgen alle.
+**[A1]** When glass grows, for instance from button to menu, it appears thicker: deeper shadow, more pronounced refraction, softer scattering. Small elements flip between light and dark, large ones do not, because that would be distracting. When the system theme changes, all of them follow.
 
-| Stufe | `H` | Beispiele | Blur | Schatten | Kippt? |
+| Level | `H` | Examples | Blur | Shadow | Flips? |
 |---|---|---|---|---|---|
-| s | < 40 px | Knopf (Leiste) | 0,6 px (2 px) | normal | ja |
-| m | 40–89 px | Kontrollplatte | 0,6 px | normal | ja |
-| l | ≥ 90 px | Menü, Sheet, Seitenleiste | 1 px (über Text bis 3 px) | `0 18px 50px`, 1,5-fach | nein; ein Menü übernimmt den Ton seines Knopfs |
+| s | < 40 px | button (bar) | 0.6 px (2 px) | normal | yes |
+| m | 40–89 px | control plate | 0.6 px | normal | yes |
+| l | ≥ 90 px | menu, sheet, sidebar | 1 px (over text up to 3 px) | `0 18px 50px`, 1.5× | no; a menu takes the tone of its button |
 
-Die Grenzen sind **[E]**. Das Script setzt `data-lg-size` selbst. Die Wölbung wächst absolut, sinkt aber relativ (100 % → 34 % von `H` bei 200 px), passend zu `62` und `82`: grosse Platten zeigen nur einen schmalen Linsenrand.
+The limits are **[E]**. The script sets `data-lg-size` by itself. The bevel grows in absolute terms but shrinks in relative terms (100% → 34% of `H` at 200 px), consistent with `62` and `82`: large plates show only a narrow lens rim.
 
 ---
 
-## 6. Hell, dunkel, adaptiv
+## 6. Light, dark, adaptive
 
-- Massgeblich ist der **Inhalt darunter**, nicht das Systemthema. Zeichen kippen mit dem Glas **[A1]**.
-- Im Web kann kein Script den Hintergrund auslesen. Deshalb deklariert die Seite ihre Flächen: `data-lg-bg="dark busy"` **[E]**. Das Script wechselt beim Scrollen den Ton, Übergang 280 ms. Ohne Angabe gilt `prefers-color-scheme`.
-- Dunkles Glas ist dunkler Rauch mit feiner Kante, nie reines Schwarz (`57`, `60`). Leuchtende Farben darunter dürfen durchscheinen (`11`, grünes Licht).
-- Über Weiss braucht Glas etwas Grau, Haarlinie und Schatten, sonst verschwindet es. `10` zeigt (232,232,230) über Weiss.
+- What counts is the **content underneath**, not the system theme. Symbols flip together with the glass **[A1]**.
+- On the web, no script can read out the background. So the page declares its areas: `data-lg-bg="dark busy"` **[E]**. The script changes the tone while scrolling, with a 280 ms transition. Without a declaration, `prefers-color-scheme` applies.
+- Dark glass is darker smoke with a fine edge, never pure black (`57`, `60`). Glowing colors underneath may shine through (`11`, green light).
+- Over white, glass needs a little gray, a hairline and a shadow, otherwise it disappears. `10` shows (232,232,230) over white.
 
-**Lesbarkeit auf klarem Glas [E].** Reihenfolge der Mittel, die Füllung kommt zuletzt:
-1. **Ton richtig melden.** `data-lg-bg` je Fläche, auch für Teile eines Bilds (dunkler Steg im hellen Foto). Das ist der stärkste Hebel.
-2. **Hof** in Gegenfarbe um Schrift und Zeichen (`--lg-halo`). Nicht im Menü: Der Hof verschmiert auf klarem Glas. Dort tragen Ton, Schriftgewicht 600 und ein gleichmässiger dünner Ton in der Fläche.
-3. Schrift halbfett, mindestens 11 px, nie dünn. Kräftigere Auswahl- und Warnfarben als im Inhalt.
-4. Grund aufhellen oder abdunkeln (`--lg-bright`): So macht es die Leiste über Buntem (hell 1.25, dunkel 0.62). Dann erst mehr Füllung, und nur dort.
+**Legibility on clear glass [E].** Order of measures, with the fill coming last:
+1. **Report the tone correctly.** `data-lg-bg` for each area, also for parts of an image (dark pier in a bright photo). This is the strongest lever.
+2. **Halo** in the opposite color around text and symbols (`--lg-halo`). Not in the menu: the halo smears on clear glass. There, tone, font weight 600 and an even, thin tone in the surface carry the text.
+3. Semibold text, at least 11 px, never thin. Stronger selection and warning colors than in the content.
+4. Brighten or darken the background (`--lg-bright`): this is what the bar does over colorful content (light 1.25, dark 0.62). Only then more fill, and only there.
 
-Gerechnet aus Füllung, Helligkeit und Grund, ohne Hof und Sättigung:
+Calculated from fill, brightness and background, without halo and saturation:
 
-| Kombination | über Schwarz / Mittelgrau / Hellgrau 200 / Weiss |
+| Combination | over black / mid gray / light gray 200 / white |
 |---|---|
-| Schwarz auf Knopf hell | 1,5 / 7,0 / 13 / 19 : 1 → über Dunklem muss der Ton kippen |
-| Weiss auf Knopf dunkel | 20 / 6,0 / 2,9 / 1,8 : 1 → über Hellem muss der Ton kippen |
-| Schwarz auf Leiste hell | 1,8 / 7,4 / 14 / 19 : 1; über Buntem (`busy`) 2,6 / 11 / 19 / 19 |
-| Weiss auf Leiste dunkel | 20 / 10 / 6,2 / 4,3 : 1 |
-| Schwarz auf Menü hell | 3,4 / 9,7 / 15 / 21 : 1 → über schwarzer grosser Schrift mehr Füllung (Design Language 2: 56 %, 6,5 : 1) |
-| Weiss auf Menü dunkel | 20 / 9,9 / 5,7 / 3,9 : 1 → nicht über weissen Seiten |
-| Weiss auf Clear `soft` | 21 / 6,0 / 2,8 / 1,7 : 1 → nur grosse Zeichen, nicht über Wolken |
-| Weiss auf Clear + 35 % | 21 / 7,7 / 3,8 / 2,4 : 1 → nur grosse Zeichen |
+| Black on light button | 1.5 / 7.0 / 13 / 19 : 1 → over dark content the tone must flip |
+| White on dark button | 20 / 6.0 / 2.9 / 1.8 : 1 → over light content the tone must flip |
+| Black on light bar | 1.8 / 7.4 / 14 / 19 : 1; over colorful content (`busy`) 2.6 / 11 / 19 / 19 |
+| White on dark bar | 20 / 10 / 6.2 / 4.3 : 1 |
+| Black on light menu | 3.4 / 9.7 / 15 / 21 : 1 → more fill over large black text (Design Language 2: 56%, 6.5 : 1) |
+| White on dark menu | 20 / 9.9 / 5.7 / 3.9 : 1 → not over white pages |
+| White on Clear `soft` | 21 / 6.0 / 2.8 / 1.7 : 1 → large symbols only, not over clouds |
+| White on Clear + 35% | 21 / 7.7 / 3.8 / 2.4 : 1 → large symbols only |
 
-**Gemessen** auf der Testseite beim Scrollen (Pixel direkt hinter der Schrift, ohne den Hof, 10. Perzentil, 390 bis 1920 px): Menüzeilen ≥ 5,2, Tabs ≥ 5,9, übrige Texte ≥ 7, Zeichen der Leisten ≥ 4,2, Medienzeichen ≥ 3,4 (Grenze 3). Ein Knopf über einer hellen Stelle in dunkler Umgebung braucht seine eigene Fläche: `data-lg-bg="light busy"` direkt um den Knopf (Testseite, „Optionen“ über dem gelben Kreis).
+**Measured** on the test page while scrolling (pixels directly behind the text, without the halo, 10th percentile, 390 to 1920 px): menu rows ≥ 5.2, tabs ≥ 5.9, other text ≥ 7, symbols in the bars ≥ 4.2, media symbols ≥ 3.4 (limit 3). A button over a bright spot in dark surroundings needs its own area: `data-lg-bg="light busy"` directly around the button (test page, “Options” over the yellow circle).
 
-**Auswahlfarbe:** `--lg-active` hell `#003a94`, dunkel `#a5deff`. Die Auswahlfläche deckt 50 % (hell `rgb(232 234 240)`, dunkel `rgb(104 104 114)`, in dunklen Leisten `rgb(74 74 86)` 58 %). Beim Ziehen ist genau das gefärbt, was in der Linse liegt. Eigene Akzentfarben ebenso als Paar festlegen und messen.
+**Selection color:** `--lg-active` light `#003a94`, dark `#a5deff`. The selection surface covers 50% (light `rgb(232 234 240)`, dark `rgb(104 104 114)`, in dark bars `rgb(74 74 86)` 58%). While dragging, exactly what lies inside the lens is colored. Define your own accent colors as a pair in the same way, and measure them.
 
 ---
 
-## 7. Zustände und Bewegung
+## 7. States and motion
 
-Bewegt wird das Material, nicht die Deckkraft. Dauer und Kurven sind **[E]**; Apple nennt keine Zahlen.
+What moves is the material, not the opacity. Durations and curves are **[E]**; Apple gives no numbers.
 
-| Zustand | Was passiert | Dauer | Kurve |
+| State | What happens | Duration | Curve |
 |---|---|---|---|
-| Ruhe | still, kein Schimmern, keine Schleife | – | – |
-| Drücken | **wächst**, nie kleiner: 1.08 bei kleinen bis 1.04 bei breiten Knöpfen (`--lg-grow` = 1 + 7 px / längste Seite), auch bei kurzem Tipp mindestens 110 ms; Licht breitet sich vom Finger aus (Radius 110 px, Weiss 55 %, dunkel 28 %, clear 22 %, `soft` 5 %, getönt 6 %), **unter** Schrift und Zeichen. Liegt der Knopf in einer Glasgruppe, wächst die Gruppe | 460 ms | `--lg-spring` |
-| Loslassen | federt mit einem kleinen Überschwinger zurück | 460 ms | `--lg-spring` |
-| Daumen wird Linse und zurück | **ein Körper**, ein Wert `--lg-live` 0 → 1: Grösse 0.66 → 1, Füllung fällt mit 1 − live² (erst wachsen, dann aufklaren), Rand, Schatten und Brechungsstärke laufen mit. Die Grösse rastet auf ganze Pixel, sonst zeichnet Chromium den gebrochenen Grund neben den Rand. In jedem Bild ist ein Daumen da | ≈ 200 ms bis voll | Feder 300 / 25 |
-| Linse wandert | folgt dem Finger. Leiste: bis 12 % länger; Regler: schnell gezogen bis 16 % länger und 12 % flacher (`a07`) | ≈ 420 ms | Feder 300 / 26 |
-| Knopf wird Menü | §7.1 | ≈ 400 ms | Feder 230 / 25 |
-| Menü schliesst | derselbe Weg zurück, Zeilen gehen zuerst | ≈ 300 ms | Feder 330 / 35 |
-| Verschmelzen, Teilen | Hals zwischen beiden Körpern, reisst zuletzt | 480 ms | `--lg-settle` |
-| Ton wechseln | Füllung und Zeichen überblenden | 280 ms | ease |
-| Erscheinen | aus Skalierung .9, Glas und Inhalt gemeinsam | 320 ms | ease |
+| Rest | still, no shimmer, no loop | – | – |
+| Press | **grows**, never shrinks: 1.08 on small to 1.04 on wide buttons (`--lg-grow` = 1 + 7 px / longest side), for at least 110 ms even on a short tap; light spreads from the finger (radius 110 px, white 55%, dark 28%, clear 22%, `soft` 5%, tinted 6%), **beneath** text and symbols. If the button is in a glass group, the group grows | 460 ms | `--lg-spring` |
+| Release | springs back with a small overshoot | 460 ms | `--lg-spring` |
+| Thumb becomes lens and back | **one body**, one value `--lg-live` 0 → 1: size 0.66 → 1, fill falls with 1 − live² (grow first, then clear up); rim, shadow and refraction strength follow along. The size snaps to whole pixels, otherwise Chromium draws the refracted background next to the edge. There is a thumb in every frame | ≈ 200 ms to full | spring 300 / 25 |
+| Lens travels | follows the finger. Bar: up to 12% longer; slider: when dragged fast, up to 16% longer and 12% flatter (`a07`) | ≈ 420 ms | spring 300 / 26 |
+| Button becomes menu | §7.1 | ≈ 400 ms | spring 230 / 25 |
+| Menu closes | the same path back, rows go first | ≈ 300 ms | spring 330 / 35 |
+| Merge, split | a neck between the two bodies that breaks last | 480 ms | `--lg-settle` |
+| Tone changes | fill and symbols crossfade | 280 ms | ease |
+| Appear | from scale .9, glass and content together | 320 ms | ease |
 
-### 7.1 Knopf wird Menü
-Der **ganze Glaskörper des Knopfs wird zum Menü** (`a28`, `a31`). Es gibt kein zweites Fenster neben oder unter dem Knopf.
-- Startform = Rechteck, Radius, Füllung, Blur und Brechung des Knopfs. Endform = Menü. Dazwischen wächst eine einzige Fläche, der Eckradius wird nie verzerrt.
-- **Eine Ecke des Menüs liegt genau auf der Knopfecke** und bleibt stehen. Welche, entscheidet der Platz: aus der rechten Bildhälfte wächst es nach links, unten ohne Platz nach oben.
-- Zeichen des Knopfs blenden in den ersten 30 % aus, Menüzeilen ab 88 % ein, sonst stehen sie über den Rand des noch wachsenden Glases. Rückwärts genauso; am Ende steht der Knopf mit seinem Zeichen wieder da.
-- Liegt der Auslöser in einer Glasgruppe („…“ neben anderen Zeichen), verwandelt sich die ganze Gruppe.
-- Auslöser ohne Glas (Zeichen in einer Liste) beginnen mit ihrer eigenen Fläche und werden unterwegs zu Glas.
-- Tippen daneben schliesst nur und löst nichts aus. Umkehren mitten in der Bewegung ist jederzeit möglich.
+### 7.1 Button becomes menu
+The **entire glass body of the button becomes the menu** (`a28`, `a31`). There is no second window next to or below the button.
+- Start shape = rectangle, radius, fill, blur and refraction of the button. End shape = menu. In between, a single surface grows; the corner radius is never distorted.
+- **One corner of the menu lies exactly on the corner of the button** and stays put. The available space decides which one: from the right half of the screen it grows to the left, and upward if there is no room below.
+- The button's symbols fade out during the first 30%, menu rows fade in from 88%, otherwise they would stick out over the edge of the still growing glass. The same happens in reverse; in the end the button is back with its symbol.
+- If the trigger is in a glass group (“…” next to other symbols), the whole group transforms.
+- Triggers without glass (a symbol in a list) start with their own surface and turn into glass along the way.
+- Tapping outside only closes the menu and triggers nothing. It can be reversed at any point during the motion.
 
-### 7.2 Klares Menü **[E]**
-Das Menü ist klares Glas derselben Familie wie Medienknöpfe und Platte: Formen darunter bleiben scharf erkennbar und biegen sich an der Kante. Drei Fehler lassen es falsch aussehen: starker Blur (ab etwa 4 px: Milchglas), übersättigte Farben heller als ihre Umgebung (Bonbon) und ein weisser Hof um die Schrift. Über Buntem ist das **dunkle** Menü das ruhigere: `data-lg-tone="dark"` am Menü, auch wenn der Knopf hell ist; der Ton geht beim Öffnen über.
+### 7.2 Clear menu **[E]**
+The menu is clear glass from the same family as the media buttons and the plate: shapes beneath it stay sharply recognizable and bend at the edge. Three mistakes make it look wrong: strong blur (from about 4 px: frosted glass), oversaturated colors brighter than their surroundings (candy), and a white halo around the text. Over colorful content the **dark** menu is the calmer one: `data-lg-tone="dark"` on the menu, even if the button is light; the tone transitions while opening.
 
-### 7.3 Hinweise
-- **[A1]** Glas reagiert sofort, biegt sich gelartig, leuchtet von der Berührungsstelle aus und „materialisiert“ sich, statt nur einzublenden.
-- **Linse [G]** `11`: ragt oben und unten heraus; Zeichen in der Mitte unverzerrt, am Rand gebogen (`j01`). **Leiste und Segment teilen sich dieselbe Linse** [E]: ruhiger neutraler Körper, darüber und darunter je ein scharfes helles Band Hintergrund, weicher Schatten, gleiche Federn. Kein Leuchten, kein Verlauf im Körper. Die Körperfüllung endet genau dort, wo die gebrochene Leistenkante erscheint (`--lg-band`, vom Script gerechnet). In Ruhe ist die Auswahl nur eine graue Fläche (`10`, `12`), dieselbe, die beim Anfassen zur Linse wird.
-- **Verschmelzen [G]** `01`, `21`, `25`: Der Hals ist rund und breit, die Kante läuft ohne Naht durch. Rechnung: glattes Minimum zweier Abstandsfelder, `k` ≈ 0,5–1 × Höhe. Nur Elemente derselben Gruppe verschmelzen.
+### 7.3 Notes
+- **[A1]** Glass reacts immediately, flexes like gel, glows outward from the point of touch and “materializes” instead of merely fading in.
+- **Lens [G]** `11`: protrudes at the top and bottom; symbols undistorted in the center, bent at the edge (`j01`). **Bar and segment share the same lens** [E]: calm neutral body, one sharp bright band of background above and one below, soft shadow, same springs. No glow, no gradient in the body. The body fill ends exactly where the refracted bar edge appears (`--lg-band`, computed by the script). At rest, the selection is just a gray surface (`10`, `12`), the same one that becomes the lens when touched.
+- **Merging [G]** `01`, `21`, `25`: The neck is round and wide, and the edge runs through without a seam. Calculation: smooth minimum of two distance fields, `k` ≈ 0.5–1 × height. Only elements of the same group merge.
 
 ---
 
-## 8. Bauteile
+## 8. Components
 
-| Bauteil | Glas | Masse **[E]** | Material-Regel | Referenz |
+| Component | Glass | Dimensions **[E]** | Material rule | Reference |
 |---|---|---|---|---|
-| Tableiste | regular | 62 px hoch, Rand innen 4 px | Ruhe: graue Auswahl; Ziehen: Linse + 7 px Überstand, bricht Zeichen und Grund | `j01`, `10`, `11`, `12` |
-| Knopf | regular | ≥ 44 px, Kapsel | eine Aktion getönt | `15`, `23` |
-| Rundknopf | regular, über Medien clear | 44–62 px | nur Zeichen, kein Text | `22`, `50` |
-| Schalter | Spur ist **kein** Glas | Spur 64×28, Daumen 38×24 → Linse 58×38 (≈ 1,5-fach, `a01`–`a03`) | Daumen weiss, Linse nur beim Drücken; Daumen lässt sich ziehen, die Spur färbt sich schon beim Ziehen nach der Seite des Daumens (`data-side`); Wert und `change` erst beim Loslassen, nur wenn er sich ändert | `a03`, `a05` |
-| Regler | Spur ist **kein** Glas | Spur 6 px, Daumen wie Schalter | Daumen bündig mit den Spurenden. Füllung = Wert × ganze Spurlänge: bei 0 nichts, bei 1 alles, auch in der Linse; sie endet immer unter dem Daumen, in der Mitte bei halbem Wert. Der unsichtbare Systemdaumen ist gleich breit, Zeiger und Daumen decken sich | `a06`–`a08` |
-| Segment | flache graue Spur | 44 px, Linse + 9 px | in Ruhe weisser Daumen (dunkel hellgrau), beim Ziehen dieselbe Linse wie die Leiste, Schrift bricht mit und bleibt neutral | `a10`, `a11` |
-| Menü | regular, Stufe l | Radius 26, Rand 10, Zeile 44 | **ist** der verwandelte Auslöser, §7.1, und klar, §7.2; Zeilen ohne eigenes Glas | `a28`, `a30`, `40` |
-| Sheet | regular, Stufe l | Radius 38 (Knopf 22 + 16), Abstand zum Rand 8 px | je höher gezogen, desto deckender **[A2, A4]** | `43`, `80` |
-| Suche | regular | wie Knopf bzw. Leiste | eigene Glasgruppe neben der Leiste | `10`, `13`, `14` |
-| Mediensteuerung | clear, Mitte grösser | 76 / 128 / 76 px | nur Zeichen, weiss, gefüllt; über mittelhellem Motiv | `02`, `04` |
-| Medienplatte | regular dunkel | Radius 30, Rand 18 | Spuren und Zeichen flach auf dem Glas | `62`, `70` |
+| Tab bar | regular | 62 px tall, inner padding 4 px | rest: gray selection; dragging: lens + 7 px overhang, refracts symbols and background | `j01`, `10`, `11`, `12` |
+| Button | regular | ≥ 44 px, capsule | one action tinted | `15`, `23` |
+| Round button | regular, clear over media | 44–62 px | symbols only, no text | `22`, `50` |
+| Switch | the track is **not** glass | track 64×28, thumb 38×24 → lens 58×38 (≈ 1.5×, `a01`–`a03`) | thumb white, lens only while pressed; the thumb can be dragged, and the track already takes the color of the thumb's side during the drag (`data-side`); value and `change` only on release, and only if it changes | `a03`, `a05` |
+| Slider | the track is **not** glass | track 6 px, thumb like the switch | thumb flush with the track ends. Fill = value × full track length: nothing at 0, everything at 1, also inside the lens; it always ends under the thumb, in its center at half value. The invisible system thumb has the same width, so pointer and thumb coincide | `a06`–`a08` |
+| Segment | flat gray track | 44 px, lens + 9 px | white thumb at rest (light gray in dark), the same lens as the bar while dragging; text refracts too and stays neutral | `a10`, `a11` |
+| Menu | regular, level l | radius 26, padding 10, row 44 | **is** the transformed trigger, §7.1, and clear, §7.2; rows without glass of their own | `a28`, `a30`, `40` |
+| Sheet | regular, level l | radius 38 (button 22 + 16), distance to the edge 8 px | the higher it is pulled, the more opaque **[A2, A4]** | `43`, `80` |
+| Search | regular | like button or bar | its own glass group next to the bar | `10`, `13`, `14` |
+| Media controls | clear, center one larger | 76 / 128 / 76 px | symbols only, white, filled; over a mid-bright subject | `02`, `04` |
+| Media plate | regular dark | radius 30, padding 18 | tracks and symbols flat on the glass | `62`, `70` |
 
-Schalter und Regler sind die Ausnahme, bei der Glas im Inhaltsbereich erlaubt ist, und nur während der Bedienung **[A3]**.
-
----
-
-## 9. Tun und Lassen
-
-**Tun**
-- Glas nur für Bedienelemente, die **über** Inhalt schweben **[A3]**. Sparsam: 1–3 Glasgruppen pro Ansicht **[E]**.
-- Unter jedes Glas etwas legen, das man brechen sehen kann. Ohne Inhalt darunter ist die Wirkung weg.
-- Auf Glas nur Flächen, Transparenz und Zeichen, kein zweites Glas **[A1]**.
-- Inhalt an der Scrollkante leicht auflösen, bevor er unter eine Leiste läuft **[A1]**.
-
-**Lassen**
-- Knöpfe beim Drücken schrumpfen lassen. Ein Menü als eigenes Fenster unter den Knopf hängen. Daumen und Linse als zwei Teile überblenden.
-- Fehlende Lesbarkeit mit mehr Füllung erschlagen, bevor der Ton stimmt.
-- Karten, Listen, Artikel oder den Seitenhintergrund aus Glas bauen **[A3]**.
-- Blur über 3 px, der die Brechung tötet; Milchglas in der Mitte bei Clear.
-- Gleichmässiger weisser Rahmen, Neon-Leuchten, Regenbogenrand, dekorative Glanzstreifen.
-- Verzerrter Text **auf** ruhendem Glas. Zeichen brechen nur in der gezogenen Linse und nur an deren Rand.
-- Dauernde Bewegung in Ruhe.
+Switch and slider are the exception where glass is allowed in the content area, and only during interaction **[A3]**.
 
 ---
 
-## 10. Bedienungshilfen
+## 9. Do and don't
 
-**[A1]** Apple verändert dieselben Schichten; hier genauso:
+**Do**
+- Use glass only for controls that float **above** content **[A3]**. Sparingly: 1–3 glass groups per view **[E]**.
+- Put something under every glass that can visibly be refracted. Without content underneath, the effect is gone.
+- On glass, use only fills, transparency and symbols, no second glass **[A1]**.
+- Dissolve content slightly at the scroll edge before it runs under a bar **[A1]**.
 
-| Einstellung | Verhalten |
+**Don't**
+- Let buttons shrink when pressed. Hang a menu below the button as a separate window. Crossfade thumb and lens as two parts.
+- Bury missing legibility under more fill before the tone is right.
+- Build cards, lists, articles or the page background out of glass **[A3]**.
+- Use blur over 3 px, which kills the refraction, or frosted glass in the center of Clear.
+- Use an even white border, neon glow, rainbow border or decorative gloss stripes.
+- Distort text **on** glass at rest. Symbols refract only in the dragged lens and only at its rim.
+- Keep things constantly moving at rest.
+
+---
+
+## 10. Accessibility settings
+
+**[A1]** Apple changes the same layers; so do we:
+
+| Setting | Behavior |
 |---|---|
-| `prefers-reduced-transparency` | Brechung aus, Zeichen liegen unverzerrt über der Linse, Blur 24 px, Füllung 94 % (Clear, auch abgedunkelt: dunkel 86 %) |
-| `prefers-contrast: more` | fast weiss oder fast schwarz (getöntes Glas behält seine Farbe, 20 % dunkler), feste Kontur 1,5 px in Zeichenfarbe |
-| `prefers-reduced-motion` | keine Feder, keine Skalierung; Auswahl springt, Menü steht sofort |
+| `prefers-reduced-transparency` | refraction off, symbols lie undistorted above the lens, blur 24 px, fill 94% (Clear, also dimmed: dark 86%) |
+| `prefers-contrast: more` | almost white or almost black (tinted glass keeps its color, 20% darker), solid 1.5 px outline in the symbol color |
+| `prefers-reduced-motion` | no spring, no scaling; the selection jumps, the menu is there immediately |
 
-Tastaturfokus: 3 px Akzentring ausserhalb der Kante. Trefferfläche ≥ 44 px. Kopien in Linse und Glas sind `aria-hidden` und `inert`, Screenreader lesen jede Beschriftung einmal. Zustand nie nur über Glas zeigen (Farbe **und** Fläche der Auswahl, `aria-current`).
+Keyboard focus: 3 px accent ring outside the edge. Hit area ≥ 44 px. Copies in lens and glass are `aria-hidden` and `inert`, so screen readers read each label once. Never show state through glass alone (color **and** surface of the selection, `aria-current`).
 
 ---
 
-## 11. Umsetzung
+## 11. Implementation
 
 ```html
 <link rel="stylesheet" href="liquid-glass.css">
 <script src="liquid-glass.js" defer></script>
 
-<section data-lg-bg="dark busy" data-lg-mirror> … Inhalt … </section>   <!-- was darunter liegt; mirror: auch in Safari und Firefox brechen; ="page": auch unter festen Leisten -->
+<section data-lg-bg="dark busy" data-lg-mirror> … content … </section>   <!-- what lies underneath; mirror: refract in Safari and Firefox too; ="page": also under fixed bars -->
 
 <button class="lg">Regular</button>
-<button class="lg" data-lg="tint" style="--lg-tint:#b02bd0">Hauptaktion</button>
+<button class="lg" data-lg="tint" style="--lg-tint:#b02bd0">Main action</button>
 <button class="lg lg-icon" data-lg="clear" data-lg-dim aria-label="Pause">…</button>
-<div class="lg" style="border-radius:30px;padding:20px">Platte</div>
+<div class="lg" style="border-radius:30px;padding:20px">Plate</div>
 
-<nav class="lg lg-tabs"><button aria-current="true">…</button><button>…</button></nav>   <!-- + lg-seg = Segment -->
+<nav class="lg lg-tabs"><button aria-current="true">…</button><button>…</button></nav>   <!-- + lg-seg = segment -->
 <label class="lg-slider"><input type="range" aria-label="…"></label>
 <label class="lg-switch"><input type="checkbox" aria-label="…"></label>
 
-<button class="lg lg-icon" data-lg-menu="mehr" aria-label="Mehr">…</button>              <!-- wird selbst zum Menü -->
-<div class="lg lg-menu" id="mehr" role="menu"><button>Teilen</button><button>Umbenennen</button></div>
+<button class="lg lg-icon" data-lg-menu="more" aria-label="More">…</button>              <!-- becomes the menu itself -->
+<div class="lg lg-menu" id="more" role="menu"><button>Share</button><button>Rename</button></div>
 ```
 
-| Schnittstelle | Zweck |
+| Interface | Purpose |
 |---|---|
-| `data-lg` | `regular` (Standard), `clear`, `tint`, `lens` |
-| `data-lg-tone` | `light` / `dark` erzwingen; sonst automatisch. Am Menü: eigener Ton statt des Tons seines Knopfs |
-| `data-lg-bg` (Fläche) | `light` / `dark`, dazu `busy` (Text, Muster) oder `plain` |
-| `data-lg-mirror` (Fläche) | Safari ab 26.4 und Firefox: Glas über dieser Fläche bricht sie echt (siehe unten). Mit dem Wert `page` auch Glas, das beim Scrollen stehen bleibt (`fixed`, `sticky`). Auf einen Umschlag um den ganzen Inhalt setzen oder auf jeden Abschnitt; die Leiste selbst liegt am besten ausserhalb. `<html data-lg-mirrors="off">` schaltet es ab, `on` erzwingt es |
-| `data-lg-dim` | Clear abdunkeln: ohne Wert 35 %, `soft` 15 % |
-| `--lg-strength` | Stärke der Brechung, 0 bis 2, Standard 1. Auf `:root` geändert folgt alles sofort; auf einem einzelnen Element danach `LiquidGlass.refresh(el)` |
-| `data-lg-optics` | JSON, überschreibt `bevel` (px), `zoom` (< 1 verkleinert), `fold`, `edge`, `swell`, `side`, `disp` |
-| `<html data-lg-warps="off">` | in WebKit und Firefox keine Zeichen in der Linse brechen, sie liegen dann über ihr |
-| `--lg-active` | Farbe der Auswahl, je Ton überschreibbar |
-| `data-lg-blob` + `data-lg-k` | verschmolzene Form: `[[x,y,w,h,r],…]` in px, Element braucht feste Grösse |
-| `lg-off` | verborgener Zustand (Sheet, Dialog); Klasse entfernen lässt das Glas erscheinen |
-| `data-lg-menu="id"` | macht einen Knopf zum Auslöser von `.lg-menu#id`. Script übernimmt Verwandlung, Eckenwahl, Pfeiltasten, Pos1/Ende, Escape, Tab, Tippen daneben, Fokus zurück, `aria-expanded`, `aria-haspopup`. Ein Menü darf mehreren Auslösern dienen |
-| `lg-menu` (Ereignis am Auslöser) | kurz vor dem Öffnen, `detail` = Menü: Inhalt jetzt füllen. Zeilen: `<button role="menuitem">` oder `menuitemradio` |
-| `LiquidGlass.openMenu(knopf, menü)`, `closeMenu()`, `menuOpen` | dasselbe aus eigenem Code |
-| `--lg-font`, `--lg-rad` | Schrift der Glasteile; Eckradius des Menüs |
-| `--lg-h`, `--lg-gap`, `--lg-over` | Leiste, Segment: Höhe, Innenabstand, Überstand der Linse. Alle Radien folgen daraus. `--lg-gap` gilt auch für Menü und Schalter |
-| `--lg-focus` | Farbe des Fokusrings, dunkel automatisch heller |
-| `lg-change` (Ereignis) | Auswahl in `.lg-tabs`, `detail` = Index; `nav.lgSelect(i)` setzt sie |
-| `LiquidGlass.init(el)` | nachträglich eingefügtes Glas anmelden |
-| `LiquidGlass.refresh(el)` | nach geändertem Attribut oder Blob neu rechnen; ohne Angabe alle, samt Abbildern |
+| `data-lg` | `regular` (default), `clear`, `tint`, `lens` |
+| `data-lg-tone` | force `light` / `dark`; otherwise automatic. On a menu: its own tone instead of that of its button |
+| `data-lg-bg` (area) | `light` / `dark`, plus `busy` (text, patterns) or `plain` |
+| `data-lg-mirror` (area) | Safari 26.4+ and Firefox: glass above this area truly refracts it (see below). With the value `page`, glass that stays put while scrolling (`fixed`, `sticky`) does too. Set it on a wrapper around the entire content or on each section; the bar itself is best placed outside. `<html data-lg-mirrors="off">` switches it off, `on` forces it |
+| `data-lg-dim` | dim Clear: 35% without a value, `soft` 15% |
+| `--lg-strength` | strength of the refraction, 0 to 2, default 1. When changed on `:root`, everything follows immediately; when changed on a single element, call `LiquidGlass.refresh(el)` afterwards |
+| `data-lg-optics` | JSON, overrides `bevel` (px), `zoom` (< 1 shrinks), `fold`, `edge`, `swell`, `side`, `disp` |
+| `<html data-lg-warps="off">` | do not refract symbols in the lens in WebKit and Firefox; they then lie above it |
+| `--lg-active` | color of the selection, can be overridden per tone |
+| `data-lg-blob` + `data-lg-k` | merged shape: `[[x,y,w,h,r],…]` in px, the element needs a fixed size |
+| `lg-off` | hidden state (sheet, dialog); removing the class makes the glass appear |
+| `data-lg-menu="id"` | makes a button the trigger of `.lg-menu#id`. The script handles the transformation, choice of corner, arrow keys, Home/End, Escape, Tab, tapping outside, returning focus, `aria-expanded`, `aria-haspopup`. One menu may serve several triggers |
+| `lg-menu` (event on the trigger) | shortly before opening, `detail` = menu: fill in the content now. Rows: `<button role="menuitem">` or `menuitemradio` |
+| `LiquidGlass.openMenu(button, menu)`, `closeMenu()`, `menuOpen` | the same from your own code |
+| `--lg-font`, `--lg-rad` | font of the glass parts; corner radius of the menu |
+| `--lg-h`, `--lg-gap`, `--lg-over` | bar, segment: height, inner gap, overhang of the lens. All radii follow from these. `--lg-gap` also applies to menu and switch |
+| `--lg-focus` | color of the focus ring, automatically lighter in dark |
+| `lg-change` (event) | selection in `.lg-tabs`, `detail` = index; `nav.lgSelect(i)` sets it |
+| `LiquidGlass.init(el)` | register glass that was inserted later |
+| `LiquidGlass.refresh(el)` | recompute after an attribute or blob change; without an argument all of them, including the mirror copies |
 
-Grösse und Radius werden beobachtet; die Karte entsteht neu und wird erst getauscht, wenn sie dekodiert ist.
+Size and radius are observed; the map is rebuilt and only swapped in once it has been decoded.
 
-**Regeln, an denen Glas im Browser sonst scheitert**
-1. Nie `opacity`, `filter`, `mask`, `clip-path`, `mix-blend-mode` oder `will-change` dafür auf `.lg` oder einen Vorfahren setzen: Das Glas sieht dann die Seite dahinter nicht mehr. Zum Einblenden `lg-off` verwenden.
-2. `.lg` ist `position: relative`. Für feste Leisten einen Umschlag mit `position: fixed` nehmen (oder die Position per Inline-Stil/spezifischerer Regel setzen).
-3. Kein `overflow: hidden` auf `.lg-tabs`, die Linse ragt hinaus.
-4. Rund 10 gleichzeitig sichtbare Gläser als Obergrenze **[E]**, Flächen über 600 px Breite meiden: Jede Brechung kostet vier Durchläufe, die gezogene Leistenlinse sechs.
-5. Geschlossene Menüs sind `display: none` und zählen nie zum Layout, egal wo sie im Dokument stehen.
-6. Menüs mit festem Inhalt sind beim Laden vorbereitet; neu gefüllte rechnen ihre Karte beim ersten Öffnen (einige Hundertstelsekunden).
+**Rules that otherwise make glass fail in the browser**
+1. Never set `opacity`, `filter`, `mask`, `clip-path`, `mix-blend-mode` or `will-change` for them on `.lg` or an ancestor: the glass can then no longer see the page behind it. Use `lg-off` for fading in.
+2. `.lg` is `position: relative`. For fixed bars use a wrapper with `position: fixed` (or set the position through an inline style or a more specific rule).
+3. No `overflow: hidden` on `.lg-tabs`, the lens protrudes.
+4. About 10 simultaneously visible glasses as the upper limit **[E]**, and avoid surfaces wider than 600 px: each refraction costs four passes, the dragged bar lens six.
+5. Closed menus are `display: none` and never count toward the layout, wherever they are in the document.
+6. Menus with fixed content are prepared on load; newly filled ones compute their map when first opened (a few hundredths of a second).
 
-### Welcher Browser zeigt was **[E]**
+### Which browser shows what **[E]**
 
-| | Knöpfe, Platten | Leisten, Suche, Menü | gezogene Linse |
+| | Buttons, plates | Bars, search, menu | Dragged lens |
 |---|---|---|---|
-| Chrome, Edge (Desktop, Android) | echte Brechung | echte Brechung | Zeichen und Grund gebrochen |
-| Safari ab 26.4, alle iOS-Browser ab dann, Firefox | echte Brechung am Abbild, wenn die Fläche `data-lg-mirror` trägt | Menü: echte Brechung am Abbild, sobald es steht; Leisten und Suche mit `data-lg-mirror="page"`, sonst Rückfall | Zeichen und Spur gebrochen; Band oben und unten nur über `data-lg-mirror` |
-| Älteres Safari | Rückfall | Rückfall | Zeichen und Spur gebrochen, wenn der Browsertest gelingt; sonst Zeichen über der Linse |
+| Chrome, Edge (desktop, Android) | true refraction | true refraction | symbols and background refracted |
+| Safari 26.4+, all iOS browsers from then on, Firefox | true refraction of a mirror copy if the area carries `data-lg-mirror` | menu: true refraction of the mirror copy once it has settled; bars and search with `data-lg-mirror="page"`, otherwise fallback | symbols and track refracted; band at the top and bottom only via `data-lg-mirror` |
+| Older Safari | fallback | fallback | symbols and track refracted if the browser test succeeds; otherwise symbols above the lens |
 
-Rückfall (`html[data-lg-refracts=false]`) = Blur, Sättigung, Glanzkante, Schatten. Das sieht gut aus, ist aber **kein** Lensing. So benennen, nicht verschweigen.
+Fallback (`html[data-lg-refracts=false]`) = blur, saturation, specular edge, shadow. It looks good, but it is **not** lensing. Call it what it is, do not hide it.
 
-WebKit und Firefox können kein `url()` in `backdrop-filter`, wohl aber im gewöhnlichen `filter` auf eigenem Inhalt. Darum bricht das Script dort Kopien:
-- **Linse:** Kopie der Zeichen oder der Spur in der Linse, Original ausgeschnitten (in Chromium genauso). Ob der Filter wirkt, prüft das Script einmal an einem Probebild. Der überstehende Rand zeigt dazu ein Abbild der Seite.
-- **Abbild:** Kopie der markierten Fläche im Glas, deckungsgleich, durch dieselbe Karte. Gilt für Knöpfe und Platten, die ganz auf der Fläche liegen und mit ihr scrollen. Das offene Menü bekommt sein Abbild erst am Ende der Bewegung, sonst stockt sie; aus einer festen Leiste ohne `page` nur, solange die Seite oben steht (danach liegt die Scrollkante dazwischen), aus einem Dialog nie. Nicht für verschmolzene Formen, Glas in Glas und Glas über 100 000 px².
-- **Feste Leisten** brechen alle Flächen mit `data-lg-mirror="page"`, die gerade unter ihnen liegen. Beim Scrollen ändern sich nur `left` und `top` der Kopie, im Scroll-Ereignis selbst; neu gebacken wird nichts. Neben der Fläche (Überscrollen in iOS) scheint der echte Grund durch, darum flackert dort nichts. Anderes Glas der Seite, etwa getönte Knöpfe, ist in dieser Kopie zu sehen. Eine Unschärfe- oder Verlaufskante zwischen Inhalt und Leiste kennt die Kopie nicht: Dort `page` weglassen.
-- Die Kopie steckt im Shadow DOM: keine doppelten Texte oder ids. Für Knöpfe und Menüs bleibt anderes Glas darin leer, immer auch Eingabefelder, Video und Canvas bleiben darin leer. Text, Bild, Klasse, Stil und Grösse der Fläche werden beobachtet, dazu das Ende von Übergängen; laufende Animationen und innere Scrollstände nicht. Teure Kopien erneuern sich erst nach dem Scrollen. Höchstens 400 Elemente je Fläche, mit `page` 1500; ist ein Umschlag grösser, gelten die `page`-Flächen darin.
-- **Erkennung** des Abbilds: Firefox, und WebKit mit `display: grid-lanes`. Ab 26.4 schliesst Safari Lücken in `feDisplacementMap` **[W1]**. Filter ausserhalb des Bildschirms können dort schwarze Kästchen hinterlassen **[W2]**, darum hängt das Script sie nur an sichtbares Glas.
-- **Kosten:** Ziehen der Leistenlinse braucht mit Software-Rendering rund die anderthalbfache Zeit je Bild gegenüber einer Linse ohne gebrochene Zeichen.
-- **Geprüft** in WebKitGTK 2.52, Firefox 162 und Chromium, Leisten auch während des Scrollens (Abweichung der Kopie unter 0,3 px in jedem Bild). Auf einem echten iPhone oder iPad **nicht** geprüft: Flüssigkeit, ein mögliches Nachhängen beim schnellen Wischen (iOS scrollt am Script vorbei) und die Erkennung in den einzelnen Safari-Versionen.
+WebKit and Firefox do not support `url()` in `backdrop-filter`, but they do in the ordinary `filter` on an element's own content. So there the script refracts copies:
+- **Lens:** a copy of the symbols or the track inside the lens, with the original cut out (the same in Chromium). The script checks once with a test image whether the filter works. The overhanging rim additionally shows a mirror copy of the page.
+- **Mirror copy:** a copy of the marked area inside the glass, aligned exactly, passed through the same map. Applies to buttons and plates that lie entirely on the area and scroll with it. An open menu only gets its mirror copy at the end of the motion, otherwise it would stutter; from a fixed bar without `page` only while the page is at the top (after that, the scroll edge lies in between), and never from a dialog. Not for merged shapes, glass within glass, or glass over 100,000 px².
+- **Fixed bars** refract all areas with `data-lg-mirror="page"` that currently lie beneath them. While scrolling, only `left` and `top` of the copy change, in the scroll event itself; nothing is rebaked. Next to the area (overscrolling in iOS) the real background shows through, so nothing flickers there. Other glass on the page, such as tinted buttons, is visible in this copy. The copy does not know about a blur or gradient edge between content and bar: leave out `page` there.
+- The copy sits in the shadow DOM: no duplicate text or ids. For buttons and menus, other glass in it stays empty; input fields, video and canvas always stay empty. Text, images, class, style and size of the area are observed, as is the end of transitions; running animations and inner scroll positions are not. Expensive copies are only renewed after scrolling. At most 400 elements per area, 1500 with `page`; if a wrapper is larger, the `page` areas inside it apply.
+- **Detection** of mirror support: Firefox, and WebKit with `display: grid-lanes`. From 26.4, Safari closes the gaps in `feDisplacementMap` **[W1]**. Filters outside the screen can leave black boxes there **[W2]**, so the script only attaches them to visible glass.
+- **Cost:** with software rendering, dragging the bar lens takes about one and a half times as long per frame as a lens without refracted symbols.
+- **Tested** in WebKitGTK 2.52, Firefox 162 and Chromium, bars also while scrolling (deviation of the copy below 0.3 px in every frame). **Not** tested on a real iPhone or iPad: smoothness, possible lagging on fast swipes (iOS scrolls independently of the script), and detection in the individual Safari versions.
 
 ---
 
-## 12. Prüfliste „Sieht es echt aus?“
+## 12. Checklist “Does it look real?”
 
-Je Kriterium 0–10. 10 = von der Referenz nicht zu unterscheiden, 7 = kleine Abweichung, 4 = erkennbar Nachbau, 0 = fehlt. Prüfen bei 2× in Chrome, Ausschnitt ≥ 3× vergrössert. **Ziel: Schnitt ≥ 8, keines unter 7.**
+0–10 per criterion. 10 = indistinguishable from the reference, 7 = small deviation, 4 = recognizably a replica, 0 = missing. Check at 2× in Chrome, with the detail enlarged ≥ 3×. **Goal: average ≥ 8, none below 7.**
 
-| # | Kriterium | So messen | Referenz |
+| # | Criterion | How to measure | Reference |
 |---|---|---|---|
-| 1 | Kante biegt den Grund | Linie oder Schrift, die unter die Kante läuft, knickt sichtbar ab | `01`, `10` |
-| 2 | Bandbreite stimmt | kleine Gläser ganz Linse, grosse nur im äusseren Band (§2.1), an der Kante am stärksten | `01`, `02` |
-| 3 | Mitte ruhig | Leistenlinse und Platte: gerade Linie weicht in der Mitte ≤ 1 px ab | `01` |
-| 4 | Glanzkante | ≈ 1 px, zwei gegenüberliegende Bögen heller, dazwischen schwach, im Mittel höchstens 35 heller als der Nachbar und in der Farbe des Grunds | `02`, `11`, `62` |
-| 5 | Durchsicht und Farbe | Motiv unter Knopf, Leiste und Menü benennbar, heller und satter; Füllung nach §2 | `02`, `86` |
-| 6 | Klarheit | gebogene Konturen am Rand scharf und ohne Treppen bei 1×, 2×, 3× | `23`, `86` |
-| 7 | Lesbarkeit | Text ≥ 4,5:1, grosse Zeichen ≥ 3:1 an der ungünstigsten Stelle | `10`, `41` |
-| 8 | Schatten und Tiefe | schwebt, Schatten weich; über Text stärker als über Vollton | `10`, `14` |
-| 9 | Daumen und Linse | Bilder alle 16 ms: immer genau ein Körper, kein Sprung, keine Lücke; Linse klar, ragt über, Zeichen biegen sich am Rand, dunkle Haarlinie | `j01`, `a03`, `a07` |
-| 10 | Ruhe, Druck, Menü | Daumen weiss, keine Dauerbewegung; Gedrücktes wächst; beim Menü ist der Knopf weg und eine Ecke liegt auf seiner Stelle | `30`, `a28` |
-| 11 | Dunkel und adaptiv | Ton passt zum Inhalt, Zeichen kippen mit, Kante bleibt fein | `11`, `57`, `60` |
-| 12 | Form | Kapseln, getrennte Gruppen; überall innen + Abstand = aussen, nachgemessen | `10`, `51` |
-| 13 | Sauberkeit | keine Nähte, Treppen, Farbränder ausserhalb der Linsen, kein Flackern bei Grössenwechsel | – |
-| 14 | Mass gehalten | Glas nur auf schwebender Bedienung, höchstens eine Tönung je Gruppe | `10`, `16` |
+| 1 | Edge bends the background | a line or text running under the edge visibly bends | `01`, `10` |
+| 2 | Band width is right | small glasses lens all the way through, large ones only in the outer band (§2.1), strongest at the edge | `01`, `02` |
+| 3 | Calm center | bar lens and plate: a straight line deviates ≤ 1 px in the center | `01` |
+| 4 | Specular edge | ≈ 1 px, two opposite arcs brighter, weak in between, on average at most 35 brighter than its neighbor and in the color of the background | `02`, `11`, `62` |
+| 5 | See-through and color | the subject under button, bar and menu can be named, brighter and more saturated; fill as in §2 | `02`, `86` |
+| 6 | Clarity | bent contours at the edge sharp and without stair-stepping at 1×, 2×, 3× | `23`, `86` |
+| 7 | Legibility | text ≥ 4.5:1, large symbols ≥ 3:1 at the least favorable spot | `10`, `41` |
+| 8 | Shadow and depth | floats, soft shadow; stronger over text than over a solid color | `10`, `14` |
+| 9 | Thumb and lens | frames every 16 ms: always exactly one body, no jump, no gap; lens clear, protrudes, symbols bend at the edge, dark hairline | `j01`, `a03`, `a07` |
+| 10 | Rest, press, menu | thumb white, no constant motion; pressed things grow; with the menu open the button is gone and one corner lies in its place | `30`, `a28` |
+| 11 | Dark and adaptive | tone fits the content, symbols flip along, edge stays fine | `11`, `57`, `60` |
+| 12 | Shape | capsules, separate groups; inner + gap = outer everywhere, measured | `10`, `51` |
+| 13 | Cleanliness | no seams, stair-stepping or color fringes outside the lenses, no flicker when the size changes | – |
+| 14 | Restraint | glass only on floating controls, at most one tint per group | `10`, `16` |
 
-**Bekannte Grenzen dieser Umsetzung** (nicht als Fehler der Seite werten): Auf 1×-Bildschirmen bleiben Bögen in der Linse einen Pixel grob. Ecken sind Kreisbögen, Apples Ecken laufen weicher aus. Das Glas bricht nur, was innerhalb seiner Fläche liegt; Umgebungslicht von aussen und bewegtes Licht nach Gerätelage fehlen. Den Ton kennt es nur aus `data-lg-bg`: Klares Glas auf falsch gemeldetem Grund ist nicht lesbar.
+**Known limits of this implementation** (do not count as faults of the page): On 1× screens, arcs in the lens remain one pixel coarse. Corners are circular arcs, Apple's corners ease out more softly. The glass only refracts what lies within its surface; ambient light from outside and light that moves with the device's orientation are missing. It knows the tone only from `data-lg-bg`: clear glass on a wrongly declared background is not legible.
 
 ---
 
-## Quellen
+## Sources
 
-- **[A1]** Apple, WWDC25 Session 219 „Meet Liquid Glass“: https://developer.apple.com/videos/play/wwdc2025/219/
-- **[A2]** Apple, WWDC25 Session 356 „Get to know the new design system“ (Formen, Sheets): https://developer.apple.com/videos/play/wwdc2025/356/ und Session 323 „Build a SwiftUI app with the new design“ (Regler, Schalter und Segmente werden bei Bedienung zu Glas): https://developer.apple.com/videos/play/wwdc2025/323/
+- **[A1]** Apple, WWDC25 session 219 “Meet Liquid Glass”: https://developer.apple.com/videos/play/wwdc2025/219/
+- **[A2]** Apple, WWDC25 session 356 “Get to know the new design system” (shapes, sheets): https://developer.apple.com/videos/play/wwdc2025/356/ and session 323 “Build a SwiftUI app with the new design” (sliders, switches and segments turn into glass during interaction): https://developer.apple.com/videos/play/wwdc2025/323/
 - **[W1]** Safari 26.4 Release Notes: https://developer.apple.com/documentation/safari-release-notes/safari-26_4-release-notes
-- **[W2]** WebKit, Fehler 314999: https://bugs.webkit.org/show_bug.cgi?id=314999
+- **[W2]** WebKit, bug 314999: https://bugs.webkit.org/show_bug.cgi?id=314999
 - **[A3]** Apple, Human Interface Guidelines, Materials: https://developer.apple.com/design/human-interface-guidelines/materials
-- **[A4]** Session 323: Sheet wird bei voller Höhe deckend (Link wie oben).
-- Referenzbilder und ihre Herkunft: `../referenzen/INDEX.md`; Messungen an den Apple-Originalen `a01`–`a39`: `../vergleich/original-beobachtungen.md`. `90`–`93` und `32` sind Nachbauten, `13`, `14`, `94` nicht gesichert; sie stützen nur Einzelheiten.
+- **[A4]** Session 323: a sheet becomes opaque at full height (link as above).
+- Reference images and their origin: `../references/INDEX.md`; measurements on the Apple originals `a01`–`a39`: `../comparison/original-observations.md`. `90`–`93` and `32` are replicas, `13`, `14`, `94` are unverified; they only support details.
