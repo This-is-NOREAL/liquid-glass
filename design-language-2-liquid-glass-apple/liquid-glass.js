@@ -99,15 +99,15 @@
   /* Der Browser verschiebt mit 8 Bit je Achse und ohne Zwischenwerte. Darum vier Karten in Geraeteaufloesung, jede um einen
      Bruchteil eines Pixels versetzt gerechnet (gedrehtes Raster): ihr Mittel ist echte 4-fach-Kantenglaettung ohne Weichzeichner. */
   const TAPS = [[-.125, -.375], [.375, -.125], [.125, .375], [-.375, .125]];
-  function makeMap(w, h, H, field, o, inset) {
-    const dpr = clamp(devicePixelRatio, 1, 3), q = Math.min(dpr, Math.sqrt(420000 / (w * h))), W = Math.ceil(w * q), G = Math.ceil(h * q);
+  function makeMap(w, h, H, field, o, inset, pad = 0) {
+    const dpr = clamp(devicePixelRatio, 1, 3), tall = h + 2 * pad, q = Math.min(dpr, Math.sqrt(420000 / (w * tall))), W = Math.ceil(w * q), G = Math.ceil(tall * q);
     const lut = new Float32Array(Math.ceil(H) * 8 + 9).map((_, i) => lens(i / 8, o, o.bevel || H)), flank = o.side ? lut.map((_, i) => lens(i / 8, { ...o, ...o.side }, o.bevel || H)) : lut;
     const max = [...lut, ...flank].reduce((m, v) => Math.max(m, Math.abs(v)), 1) + 1, scale = 2 * max, unit = 255 / scale;
     const urls = TAPS.map(([tx, ty]) => canvas(W, G, D => {
       const P = new Uint32Array(D.buffer), calm = 0xff008080;
       tx /= dpr; ty /= dpr;
       for (let j = 0, i = 0; j < G; j++) for (let k = 0; k < W; k++, i++) {
-        const X = (k + .5) * w / W, Y = (j + .5) * h / G;
+        const X = (k + .5) * w / W, Y = pad ? clamp((j + .5) * tall / G - pad, .5, h - .5) : (j + .5) * h / G;   // pad: beyond the edge the refraction of the edge carries on
         if (X > inset && X < w - inset && Y > inset && Y < h - inset) { P[i] = calm; continue; }
         const [s, nx, ny] = field(X + tx, Y + ty), c = clamp(s, 0, H);
         if (s >= o.bevel) { P[i] = calm; continue; }   // Mitte unberuehrt = gestochen scharf
@@ -118,10 +118,10 @@
     }));
     return { urls, scale };
   }
-  const mapFor = (key, w, h, H, field, o, inset) => {
-    if (key) key += '|' + devicePixelRatio;
+  const mapFor = (key, w, h, H, field, o, inset, pad = 0) => {
+    if (key) key += '|' + pad + '|' + devicePixelRatio;
     let m = cache.get(key);
-    if (!m) { m = makeMap(w, h, H, field(), o, inset); if (key) { cache.set(key, m); if (cache.size > 48) cache.delete(cache.keys().next().value); } }
+    if (!m) { m = makeMap(w, h, H, field(), o, inset, pad); if (key) { cache.set(key, m); if (cache.size > 48) cache.delete(cache.keys().next().value); } }
     m.ready ||= Promise.all(m.urls.map(u => { const p = new Image(); p.src = u; return p.decode().catch(() => {}); }));
     return m;
   };
@@ -323,7 +323,7 @@
   };
   /* Kopien unter schwebendem Glas nachfuehren: nur left/top, nichts wird neu gebacken. Neben der Flaeche (Ueberscrollen) bleibt die Kopie stehen und der echte Grund scheint durch */
   function ride(node, st, all) {
-    const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - node.offsetWidth / 2, y = b.y + b.height / 2 - node.offsetHeight / 2 + lead - (st.fixed ? slip : 0), on = [];
+    const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - node.offsetWidth / 2, y = b.y + b.height / 2 - node.offsetHeight / 2 + lead - (st.fixed ? slip : 0) - PAD, on = [];
     for (const z of pages()) {
       const a = z.getBoundingClientRect(); if (!all && (a.bottom < b.top - 200 || a.top > b.bottom + 200) || a.right < b.left || a.left > b.right || on.some(o => o.contains(z))) continue;
       const plate = plateOf(z); if (!plate) { st.prints.get(z)?.remove(); st.prints.delete(z); continue; }                  // zu gross: dann eben die Flaechen darin
@@ -337,7 +337,7 @@
   }
   /* Im Scroll-Ereignis selbst (gleiches Bild) und noch kurz danach, falls die Leiste sich selbst bewegt */
   let riding = 0, until = 0, brisk = false, slip = 0;
-  const rideAll = every => { slip = bounce(); for (const n of all) { const st = state.get(n); if (st?.prints && n.isConnected) { ride(n, st, every === true); if (glides) glide(st); } } };
+  const rideAll = every => { slip = bounce(); for (const n of all) { const st = state.get(n); if (st?.prints && n.isConnected) { ride(n, st, every === true); if (GLIDE) glide(st); } } };
   const pace = on => { if (brisk !== on) { brisk = on; all.forEach(n => { const st = state.get(n); if (st?.prints) dress(st); }); } };
   /* No prediction holds in a hard fling. Above 3 px/ms the copy goes within two frames and leaves the plain, clear glass, which the browser keeps in step by itself.
      It returns softly below 2. Two thresholds, so it never flickers in between */
@@ -365,12 +365,13 @@
     }
     lead = clamp(v * ahead, -200, 200); if (y >= 0 && y <= end) lead = clamp(lead, -y, end - y);
   };
-  /* <html data-lg-glide>, experimental: a scroll timeline moves the refracted picture with the page on the compositor, at full refresh rate; every frame of ours puts it back in place */
-  const glides = 'lgGlide' in root.dataset && 'ScrollTimeline' in window;
+  /* We can only redraw 60 times a second, Safari scrolls up to 120 times. In between, a scroll timeline moves the refracted picture with the page on the compositor; every frame of
+     ours puts it back in place. The picture is taller than the glass by PAD on both sides, so its edge never shows. <html data-lg-glide="0 to 1">: how much of the way it moves along, 0 = off */
+  const GLIDE = touch && 'ScrollTimeline' in window ? clamp(parseFloat(root.dataset.lgGlide || 1) || 0, 0, 1) : 0, PAD = GLIDE ? 24 : 0;
   function glide(st) {
-    const max = Math.max(0, root.scrollHeight - innerHeight), on = 'lgGlide' in root.dataset, y = on ? clamp(scrollY + lead, 0, max) : 0;
-    if (st.glideMax !== (on ? max : 0)) { st.glide?.cancel(); st.glideMax = on ? max : 0; st.glide = on && max ? st.lens.animate({ transform: ['translateY(0px)', `translateY(${-max}px)`] }, { timeline: new ScrollTimeline({ source: root, axis: 'block' }), fill: 'both' }) : null; }
-    st.lens.style.top = y + 'px'; st.lens.style.bottom = -y + 'px';
+    const max = Math.max(0, root.scrollHeight - innerHeight), y = clamp(scrollY + lead, 0, max) * GLIDE, s = st.lens.style;
+    if (st.glideMax !== max) { st.glide?.cancel(); st.glideMax = max; st.glide = max ? st.lens.animate({ transform: ['translateY(0px)', `translateY(${-max * GLIDE}px)`] }, { timeline: new ScrollTimeline({ source: root, axis: 'block' }), fill: 'both' }) : null; }
+    s.top = y - PAD + 'px'; s.bottom = -y - PAD + 'px';
   }
   if (mirrors) {
     addEventListener('scroll', e => { if (touch && e.target === document) foresee(); scrolled = performance.now(); until = scrolled + 250; pace(true); rideAll(); riding ||= requestAnimationFrame(coast); }, { passive: true, capture: true });
@@ -382,7 +383,7 @@
   /* In Firefox sieht der backdrop-filter das Abbild unter sich nicht: Unschaerfe und Faerbung kommen dort gleich mit in den Filter */
   const dress = st => { if (!st.lens || !st.mirror) return; const url = brisk && st.prints && st.quick || st.url; st.lens.style.filter = !st.seen || !url ? '' : gecko ? `blur(var(--lg-blur)) ${url} saturate(var(--lg-sat)) brightness(var(--lg-bright))` : url; };
   function reflect(node, w, h, st) {
-    const drop = () => { if (st.mirror) { st.mirror.remove(); glimpse.unobserve(node); } st.mirror = st.src = st.copy = st.prints = null; return false; };
+    const drop = () => { if (st.mirror) { st.mirror.remove(); glimpse.unobserve(node); } st.mirror = st.src = st.copy = st.prints = st.glideMax = null; return false; };
     if (!mirrors || !awake || calm.matches || bold.matches || w * h > MAXAREA || node.matches('.lg-knob, .lg-seg, [data-lg-blob]') || node.parentElement.closest('.lg')) return drop();
     const menu = node.matches('.lg-menu'), page = floats(node) && pages().length > 0;
     if (menu && (open?.menu !== node || !open.full || open.host.closest('dialog') || !page && node.style.position === 'fixed' && scrollY > 4)) return drop();   // ueber einem Dialog oder einer aufgeloesten Scrollkante stimmte das Abbild nicht
@@ -390,7 +391,7 @@
     const stage = () => { if (!st.mirror) { st.url = ''; st.mirror = add(node, 'lg-mirror'); glimpse.observe(node); st.mirror.inert = true; st.lens = add(st.mirror, ''); st.lens.style.cssText = 'position:absolute;inset:0'; st.lens.attachShadow({ mode: 'open' }); } };   // aussen Form, innen Filter: erst brechen, dann beschneiden
     if (page) {
       if (!st.prints) { stage(); st.prints = new Map(); st.fixed = floats(node, /fixed/); st.pane = pane(); st.lens.shadowRoot.replaceChildren(st.pane); }
-      ride(node, st); if (glides) glide(st); return true;
+      ride(node, st); if (GLIDE) glide(st); return true;
     }
     if (!menu && floats(node)) return drop();                       // ohne Seitenabbild liefe die Kopie beim Scrollen dem Grund hinterher
     const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - w / 2, y = b.y + b.height / 2 - h / 2;      // Mitte: stimmt auch, waehrend der Knopf gedrueckt waechst
@@ -429,7 +430,7 @@
       node.style.removeProperty('--lg-ref'); delete node.dataset.lgHue; return;
     }
     const o = forced({ ...pre(size), ...JSON.parse(node.dataset.lgOptics || '{}') }, k);
-    const map = st.map = mapFor(blob ? null : form + '|' + k, w, h, size, () => field || rectField(w, h, r, o.bevel ? o.bevel * 1.6 : r), o, blob || !o.bevel ? 1e9 : o.bevel + .3 * r);
+    const map = st.map = mapFor(blob ? null : form + '|' + k, w, h, size, () => field || rectField(w, h, r, o.bevel ? o.bevel * 1.6 : r), o, blob || !o.bevel ? 1e9 : o.bevel + .3 * r, st.prints ? PAD : 0);
     if (kind === 'bar') node.style.setProperty('--lg-band', seen(-node.offsetTop, o, size).toFixed(2) + 'px');
     const fringe = o.disp * clamp(devicePixelRatio - .6, 0, 1);   // Farbsaum bleibt schmaler als ein Pixel
     if (echo) {
