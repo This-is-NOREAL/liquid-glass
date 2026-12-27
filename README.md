@@ -1,21 +1,21 @@
 # Liquid Glass
 
-Zwei Design Languages für das Web im Stil von Apples Liquid Glass.
+Two design languages for the web in the style of Apple's Liquid Glass.
 
-| Ordner | Inhalt | Zum Ansehen |
+| Folder | Contents | See it |
 |---|---|---|
-| `design-language-1-liquid-glass/` | Nur das Glasmaterial: Beschreibung, `liquid-glass.css`, `liquid-glass.js` | `test-website/index.html` |
-| `design-language-2-liquid-glass-apple/` | Liquid Glass mit Apple Interface Design | `beispiel.html` im selben Ordner |
-| `apple-design-regeln/` | Zusammenfassung von Apples Designregeln mit Quellen | |
+| `design-language-1-liquid-glass/` | The glass material only: specification, `liquid-glass.css`, `liquid-glass.js` | `test-website/index.html` |
+| `design-language-2-liquid-glass-apple/` | Liquid Glass combined with Apple interface design | `example.html` in the same folder |
+| `apple-design-rules/` | Summary of Apple's design rules, with sources | |
 
-Lokal starten: `python3 -m http.server` in diesem Ordner, dann die Seiten im Browser öffnen.
+To run it locally, start `python3 -m http.server` in this folder and open the pages in your browser.
 
-Die volle Lichtbrechung läuft in Chrome und Edge. Safari und Firefox zeigen eine einfachere Darstellung.
+Full refraction works in Chrome and Edge. Safari and Firefox show a simpler look.
 
-`liquid-glass.css` und `liquid-glass.js` liegen dreimal vor und sollen gleich bleiben. Die Quelle ist `design-language-1-liquid-glass/`.
+`liquid-glass.css` and `liquid-glass.js` exist three times and must stay identical. The source is `design-language-1-liquid-glass/`.
 
-Die in den Texten erwähnten Ordner `referenzen/` und `vergleich/` fehlen hier mit Absicht: Die Rechte an den Referenzbildern liegen bei ihren Urhebern. Zu den eingebundenen Fotos siehe `BILDNACHWEIS.md`.
+The folders `references/` and `comparison/` mentioned in the texts are left out on purpose: the rights to the reference images belong to their creators. For the photos that are included, see the `IMAGE-CREDITS.md` files.
 
-## Lizenz
+## License
 
-Code und Texte stehen unter der MIT-Lizenz, siehe [LICENSE](LICENSE). Die Fotos behalten ihre eigene Lizenz, siehe die `BILDNACHWEIS.md`-Dateien.
+Code and texts are released under the MIT License, see [LICENSE](LICENSE). The photos keep their own license, see the `IMAGE-CREDITS.md` files.
