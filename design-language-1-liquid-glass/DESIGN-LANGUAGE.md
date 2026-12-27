@@ -306,7 +306,7 @@ Tastaturfokus: 3 px Akzentring ausserhalb der Kante. Trefferfläche ≥ 44 px. K
 <link rel="stylesheet" href="liquid-glass.css">
 <script src="liquid-glass.js" defer></script>
 
-<section data-lg-bg="dark busy" data-lg-mirror> … Inhalt … </section>   <!-- was darunter liegt; mirror: auch in Safari brechen -->
+<section data-lg-bg="dark busy" data-lg-mirror> … Inhalt … </section>   <!-- was darunter liegt; mirror: auch in Safari und Firefox brechen; ="page": auch unter festen Leisten -->
 
 <button class="lg">Regular</button>
 <button class="lg" data-lg="tint" style="--lg-tint:#b02bd0">Hauptaktion</button>
@@ -326,11 +326,11 @@ Tastaturfokus: 3 px Akzentring ausserhalb der Kante. Trefferfläche ≥ 44 px. K
 | `data-lg` | `regular` (Standard), `clear`, `tint`, `lens` |
 | `data-lg-tone` | `light` / `dark` erzwingen; sonst automatisch. Am Menü: eigener Ton statt des Tons seines Knopfs |
 | `data-lg-bg` (Fläche) | `light` / `dark`, dazu `busy` (Text, Muster) oder `plain` |
-| `data-lg-mirror` (Fläche) | Safari ab 26.4: Glas über dieser Fläche bricht sie echt (siehe unten). `<html data-lg-mirrors="off">` schaltet es ab, `on` erzwingt es |
+| `data-lg-mirror` (Fläche) | Safari ab 26.4 und Firefox: Glas über dieser Fläche bricht sie echt (siehe unten). Mit dem Wert `page` auch Glas, das beim Scrollen stehen bleibt (`fixed`, `sticky`). Auf einen Umschlag um den ganzen Inhalt setzen oder auf jeden Abschnitt; die Leiste selbst liegt am besten ausserhalb. `<html data-lg-mirrors="off">` schaltet es ab, `on` erzwingt es |
 | `data-lg-dim` | Clear abdunkeln: ohne Wert 35 %, `soft` 15 % |
 | `--lg-strength` | Stärke der Brechung, 0 bis 2, Standard 1. Auf `:root` geändert folgt alles sofort; auf einem einzelnen Element danach `LiquidGlass.refresh(el)` |
 | `data-lg-optics` | JSON, überschreibt `bevel` (px), `zoom` (< 1 verkleinert), `fold`, `edge`, `swell`, `side`, `disp` |
-| `<html data-lg-warps="off">` | in WebKit keine Zeichen in der Linse brechen, sie liegen dann über ihr |
+| `<html data-lg-warps="off">` | in WebKit und Firefox keine Zeichen in der Linse brechen, sie liegen dann über ihr |
 | `--lg-active` | Farbe der Auswahl, je Ton überschreibbar |
 | `data-lg-blob` + `data-lg-k` | verschmolzene Form: `[[x,y,w,h,r],…]` in px, Element braucht feste Grösse |
 | `lg-off` | verborgener Zustand (Sheet, Dialog); Klasse entfernen lässt das Glas erscheinen |
@@ -359,19 +359,19 @@ Grösse und Radius werden beobachtet; die Karte entsteht neu und wird erst getau
 | | Knöpfe, Platten | Leisten, Suche, Menü | gezogene Linse |
 |---|---|---|---|
 | Chrome, Edge (Desktop, Android) | echte Brechung | echte Brechung | Zeichen und Grund gebrochen |
-| Safari ab 26.4 und alle iOS-Browser ab dann | echte Brechung am Abbild, wenn die Fläche `data-lg-mirror` trägt | Menü: echte Brechung am Abbild, sobald es steht; Leisten und Suche Rückfall | Zeichen und Spur gebrochen; Band oben und unten nur über `data-lg-mirror` |
+| Safari ab 26.4, alle iOS-Browser ab dann, Firefox | echte Brechung am Abbild, wenn die Fläche `data-lg-mirror` trägt | Menü: echte Brechung am Abbild, sobald es steht; Leisten und Suche mit `data-lg-mirror="page"`, sonst Rückfall | Zeichen und Spur gebrochen; Band oben und unten nur über `data-lg-mirror` |
 | Älteres Safari | Rückfall | Rückfall | Zeichen und Spur gebrochen, wenn der Browsertest gelingt; sonst Zeichen über der Linse |
-| Firefox | Rückfall | Rückfall | Zeichen über der Linse |
 
 Rückfall (`html[data-lg-refracts=false]`) = Blur, Sättigung, Glanzkante, Schatten. Das sieht gut aus, ist aber **kein** Lensing. So benennen, nicht verschweigen.
 
-WebKit kennt kein `url()` in `backdrop-filter`, wohl aber im gewöhnlichen `filter` auf eigenem Inhalt. Darum bricht das Script dort Kopien:
+WebKit und Firefox können kein `url()` in `backdrop-filter`, wohl aber im gewöhnlichen `filter` auf eigenem Inhalt. Darum bricht das Script dort Kopien:
 - **Linse:** Kopie der Zeichen oder der Spur in der Linse, Original ausgeschnitten (in Chromium genauso). Ob der Filter wirkt, prüft das Script einmal an einem Probebild. Der überstehende Rand zeigt dazu ein Abbild der Seite.
-- **Abbild:** Kopie der markierten Fläche im Glas, deckungsgleich, durch dieselbe Karte. Gilt für Knöpfe und Platten, die ganz auf der Fläche liegen und mit ihr scrollen. Das offene Menü bekommt sein Abbild erst am Ende der Bewegung, sonst stockt sie; aus einer festen Leiste nur, solange die Seite oben steht (danach liegt die Scrollkante dazwischen), aus einem Dialog nie. Nicht für feste Leisten (die Kopie liefe beim Scrollen sichtbar hinterher), verschmolzene Formen, Glas in Glas und Glas über 100 000 px².
-- Die Kopie steckt im Shadow DOM: keine doppelten Texte oder ids. Anderes Glas, Eingabefelder, Video und Canvas bleiben darin leer. Text, Bild, Klasse, Stil und Grösse der Fläche werden beobachtet, Animationen und innere Scrollstände nicht. Höchstens 400 Elemente je Fläche.
-- **Erkennung** des Abbilds: WebKit mit `display: grid-lanes`. Ab 26.4 schliesst Safari Lücken in `feDisplacementMap` **[W1]**. Filter ausserhalb des Bildschirms können dort schwarze Kästchen hinterlassen **[W2]**, darum hängt das Script sie nur an sichtbares Glas.
+- **Abbild:** Kopie der markierten Fläche im Glas, deckungsgleich, durch dieselbe Karte. Gilt für Knöpfe und Platten, die ganz auf der Fläche liegen und mit ihr scrollen. Das offene Menü bekommt sein Abbild erst am Ende der Bewegung, sonst stockt sie; aus einer festen Leiste ohne `page` nur, solange die Seite oben steht (danach liegt die Scrollkante dazwischen), aus einem Dialog nie. Nicht für verschmolzene Formen, Glas in Glas und Glas über 100 000 px².
+- **Feste Leisten** brechen alle Flächen mit `data-lg-mirror="page"`, die gerade unter ihnen liegen. Beim Scrollen ändern sich nur `left` und `top` der Kopie, im Scroll-Ereignis selbst; neu gebacken wird nichts. Neben der Fläche (Überscrollen in iOS) scheint der echte Grund durch, darum flackert dort nichts. Anderes Glas der Seite, etwa getönte Knöpfe, ist in dieser Kopie zu sehen. Eine Unschärfe- oder Verlaufskante zwischen Inhalt und Leiste kennt die Kopie nicht: Dort `page` weglassen.
+- Die Kopie steckt im Shadow DOM: keine doppelten Texte oder ids. Für Knöpfe und Menüs bleibt anderes Glas darin leer, immer auch Eingabefelder, Video und Canvas bleiben darin leer. Text, Bild, Klasse, Stil und Grösse der Fläche werden beobachtet, dazu das Ende von Übergängen; laufende Animationen und innere Scrollstände nicht. Teure Kopien erneuern sich erst nach dem Scrollen. Höchstens 400 Elemente je Fläche, mit `page` 1500; ist ein Umschlag grösser, gelten die `page`-Flächen darin.
+- **Erkennung** des Abbilds: Firefox, und WebKit mit `display: grid-lanes`. Ab 26.4 schliesst Safari Lücken in `feDisplacementMap` **[W1]**. Filter ausserhalb des Bildschirms können dort schwarze Kästchen hinterlassen **[W2]**, darum hängt das Script sie nur an sichtbares Glas.
 - **Kosten:** Ziehen der Leistenlinse braucht mit Software-Rendering rund die anderthalbfache Zeit je Bild gegenüber einer Linse ohne gebrochene Zeichen.
-- **Geprüft** in WebKitGTK 2.52 bei Pixeldichte 3 und in Chromium. Auf einem echten iPhone **nicht** geprüft: Aussehen, Flüssigkeit und die Erkennung in den einzelnen Safari-Versionen. Bild: `../vergleich/brechung-gegen-referenz.jpg`.
+- **Geprüft** in WebKitGTK 2.52, Firefox 162 und Chromium, Leisten auch während des Scrollens (Abweichung der Kopie unter 0,3 px in jedem Bild). Auf einem echten iPhone oder iPad **nicht** geprüft: Flüssigkeit, ein mögliches Nachhängen beim schnellen Wischen (iOS scrollt am Script vorbei) und die Erkennung in den einzelnen Safari-Versionen.
 
 ---
 

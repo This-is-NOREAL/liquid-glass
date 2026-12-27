@@ -1,14 +1,15 @@
 /* Liquid Glass – Kantenbrechung, Linsen, Druck und Menue fuer .lg, ohne Abhaengigkeiten.
    Karte je Groesse/Radius: Abstand zur Kante -> Verschiebung -> feDisplacementMap im backdrop-filter.
    Nur Chromium rendert url() in backdrop-filter; sonst bleibt der CSS-Rueckfall (Blur + Saettigung + feiner Rand).
-   Safari ab 26.4 bricht ueber [data-lg-mirror] trotzdem echt: an einem Abbild des Grunds im Glas (siehe reflect). */
+   Safari ab 26.4 und Firefox brechen ueber [data-lg-mirror] trotzdem echt: an einem Abbild des Grunds im Glas (siehe reflect). */
 (() => {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
   const refracts = !!window.chrome && /Chrome\/\d+/.test(navigator.userAgent) && CSS.supports('backdrop-filter', 'url(#a)');
   const root = document.documentElement;
-  /* Safari ab 26.4 (erkannt an display: grid-lanes) kachelt feDisplacementMap lueckenlos. <html data-lg-mirrors="on|off"> uebersteuert */
-  const mirrors = !refracts && (root.dataset.lgMirrors ? root.dataset.lgMirrors === 'on' : !window.chrome && /AppleWebKit/.test(navigator.userAgent) && CSS.supports('display', 'grid-lanes'));
+  /* Wer Kopien brechen kann: Firefox, und WebKit ab Safari 26.4 (erkannt an display: grid-lanes), das feDisplacementMap lueckenlos kachelt. <html data-lg-mirrors="on|off"> uebersteuert */
+  const gecko = /Gecko\/\d/.test(navigator.userAgent) && CSS.supports('-moz-appearance', 'none'), webkit = /AppleWebKit/.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent);
+  const mirrors = !refracts && (root.dataset.lgMirrors ? root.dataset.lgMirrors === 'on' : gecko || webkit && CSS.supports('display', 'grid-lanes'));
   const calm = matchMedia('(prefers-reduced-transparency: reduce)');
   const bold = matchMedia('(prefers-contrast: more)');
   const night = matchMedia('(prefers-color-scheme: dark)');
@@ -194,10 +195,10 @@
   /* --lg-strength: Staerke der Brechung. Unter 1 wird der Versatz kleiner, darueber Woelbung und Umkehr kraeftiger */
   const strength = node => { const v = parseFloat(getComputedStyle(node).getPropertyValue('--lg-strength')); return clamp(isNaN(v) ? 1 : v, 0, 2); };
   const forced = (o, k) => k === 1 ? o : k < 1 ? { ...o, k, disp: o.disp * k } : { ...o, disp: o.disp * k, zoom: o.zoom / (1 + .3 * (k - 1)), fold: Math.min(.7, o.fold * (.5 + .5 * k)), ...(o.swell && { swell: Math.min(.18, o.swell * k) }) };
-  /* Kann der Browser eigenen Inhalt mit filter: url() brechen? Chromium ja. WebKit beweist es an einem Probebild: ein Quadrat muss versetzt im Canvas landen */
+  /* Kann der Browser eigenen Inhalt mit filter: url() brechen? Chromium ja. WebKit und Firefox beweisen es an einem Probebild: ein Quadrat muss versetzt im Canvas landen */
   let warps = refracts;
   function prove() {
-    if (warps || window.chrome || !/AppleWebKit/.test(navigator.userAgent) || root.dataset.lgWarps === 'off' || !CSS.supports('contain', 'strict')) return;
+    if (warps || !(webkit || gecko) || root.dataset.lgWarps === 'off' || !CSS.supports('contain', 'strict')) return;
     const map = canvas(8, 8, D => { for (let i = 0; i < D.length; i += 4) { D[i] = 255; D[i + 1] = 128; D[i + 2] = 0; D[i + 3] = 255; } }), p = new Image();
     p.onload = async () => {
       const c = document.createElement('canvas'); c.width = 40; c.height = 20; const x = c.getContext('2d', { willReadFrequently: true });
@@ -220,21 +221,22 @@
      Kopie dieses Grunds in sich (Shadow DOM: unsichtbar fuer Seite, Suche und Screenreader), deckungsgleich gelegt und durch dieselbe Karte gebrochen.
      Faerbung und Unschaerfe macht weiter der backdrop-filter darueber. ---- */
   const plates = new Map();   // Grund -> fertige Kopie
-  const SOLID = '.lg, input, select, textarea, video, canvas, iframe, object', MAXNODES = 400, MAXAREA = 100000;
+  const SOLID = 'input, select, textarea, video, canvas, iframe, object', MAXNODES = 400, MAXPAGE = 1500, MAXAREA = 100000;
   /* Scheibe, auf die ein Abbild beschnitten wird: ohne contain rechnet WebKit alles Ueberstehende zum Filterbereich und die Karte sitzt daneben */
-  const pane = n => { const p = own('div', 'position:absolute;inset:0;overflow:hidden;contain:strict'); p.append(n); return p; };
+  const pane = (...n) => { const p = own('div', 'position:absolute;inset:0;overflow:hidden;contain:strict'); p.append(...n); return p; };
   const own = (tag, css) => { const e = document.createElement(tag); e.style.cssText = css; return e; };
   function bake(src, parts) {                                      // parts: nur diese Kinder (Zeichen einer Leiste), in der Farbe der Umgebung
     const host = own('div', `all:initial;position:absolute;left:0;top:0;width:${src.offsetWidth}px;height:0;overflow:hidden;visibility:hidden`), pairs = [];
     const twin = n => {
       if (n.nodeType === 3) return n.cloneNode(); if (n.nodeType !== 1 || n.matches('script, style, template')) return '';
-      const cs = getComputedStyle(n); if (cs.display === 'none' || cs.position === 'fixed') return '';
+      const cs = getComputedStyle(n), glass = n.matches('.lg'); if (cs.display === 'none' || cs.position === 'fixed' || n.matches('.lg-mirror, .lg-echo, .lg-menu') || cs.position === 'sticky' && (glass || n.querySelector('.lg'))) return '';
       if (n.matches('use')) {                                      // <use> findet sein Symbol im Shadow DOM nicht: Symbol einsetzen
         const s = document.querySelector(n.getAttribute('href') || '#_'), v = document.createElementNS(NS, 'svg'); if (!s) return '';
         if (s.getAttribute('viewBox')) v.setAttribute('viewBox', s.getAttribute('viewBox')); v.append(...[...s.childNodes].map(k => k.cloneNode(true))); return v;
       }
-      const solid = n.matches(SOLID), c = solid ? document.createElement('div') : n.cloneNode(false); c.removeAttribute('style'); pairs.push([c, cs, solid]);
+      const solid = n.matches(SOLID), c = solid ? document.createElement('div') : n.cloneNode(false); c.removeAttribute('style'); pairs.push([c, cs, solid, n]);
       if (solid) return c;
+      if (n.localName === 'img' && n.complete) { c.loading = 'eager'; c.decoding = 'sync'; }      // liegt schon im Speicher: kein Aufblitzen beim Tausch
       const extra = p => { const q = getComputedStyle(n, p), t = q.content; if (n.namespaceURI === NS || !t || /^(none|normal)$/.test(t) || q.display === 'none') return ''; const e = document.createElement('span'); if (/^"/.test(t)) e.textContent = t.slice(1, -1); pairs.push([e, q]); return e; };
       c.append(extra('::before'), ...[...n.childNodes].map(twin), extra('::after')); return c;
     };
@@ -242,10 +244,19 @@
     if (parts) copy.append(...parts.map(twin));
     host.attachShadow({ mode: 'open' }).append(copy); document.body.append(host);
     /* nur was vom Browserstandard abweicht, wird festgehalten: von oben nach unten, damit Vererbtes schon stimmt */
-    for (const [c, cs, solid] of pairs) {
+    /* Ebene fuer Ebene erst alles lesen, dann alles schreiben: sonst rechnet der Browser Stil und Layout nach jedem Element neu */
+    const rows = []; for (const p of pairs) { let k = 0; for (let n = p[0]; n.parentNode; n = n.parentNode) k++; (rows[k] ||= []).push(p); }
+    let props; for (const row of rows) row?.map(([c, cs, solid]) => {
       const mine = getComputedStyle(c); let css = '';
-      for (const p of cs) if (!/^(anim|trans(ition|form-o)|persp|content|cursor|(min-|max-)?(inline|block)-size|.*-(inline|block))/.test(p)) { const v = cs.getPropertyValue(p); if (v !== mine.getPropertyValue(p)) css += p + ':' + v + ';'; }
-      c.style.cssText = css + 'animation:none;transition:none;will-change:auto;-webkit-backdrop-filter:none;backdrop-filter:none;' + (/auto|scroll/.test(cs.overflow) ? 'overflow:hidden;' : '') + (solid ? 'visibility:hidden;' : '');   // nichts darf eine eigene Ebene bilden: WebKit liesse sonst den ganzen Filter weg
+      props ||= [...cs].filter(p => !/^(--|anim|trans(ition|form-o)|persp|content|cursor|(min-|max-)?(inline|block)-size|.*-(inline|block))/.test(p));
+      for (const p of props) { const v = cs.getPropertyValue(p); if (v !== mine.getPropertyValue(p)) css += p + ':' + v + ';'; }
+      return css + 'animation:none;transition:none;will-change:auto;-webkit-backdrop-filter:none;backdrop-filter:none;' + (/auto|scroll/.test(cs.overflow) ? 'overflow:hidden;' : '') + (solid ? 'visibility:hidden;' : '') + (cs.position === 'sticky' ? 'position:relative;inset:auto;' : '');   // nichts darf eine eigene Ebene bilden: WebKit liesse sonst den ganzen Filter weg
+    }).forEach((css, i) => { row[i][0].style.cssText = css; });
+    /* Oberster Aussenabstand: laeuft im Original durch die Flaeche hindurch, in der Kopie nicht. Der Unterschied kommt am ersten Kind wieder weg */
+    const lead = !parts && pairs.find(([c, cs, , n]) => n?.parentElement === src && /static|relative/.test(cs.position) && cs.float === 'none' && n.offsetHeight);
+    if (lead) {
+      copy.style.cssText += `position:absolute;margin:0;box-sizing:border-box;width:${src.offsetWidth}px`; const [c, cs, , n] = lead, off = n.getBoundingClientRect().top - src.getBoundingClientRect().top - c.getBoundingClientRect().top + copy.getBoundingClientRect().top;
+      if (Math.abs(off) > .4 && /block|flow-root|list-item/.test(getComputedStyle(src).display)) c.style.marginTop = parseFloat(cs.marginTop) + off + 'px';
     }
     host.remove();
     if (parts) {
@@ -259,38 +270,78 @@
     copy.style.cssText += `position:absolute;margin:0;right:auto;bottom:auto;box-sizing:border-box;width:${src.offsetWidth}px;height:${src.offsetHeight}px;background-color:${base[0] ? getComputedStyle(base[0]).backgroundColor : 'Canvas'}`;
     copy.lgSize = src.offsetWidth + 'x' + src.offsetHeight; return copy;
   }
-  const renew = new Set(); let later = 0;
-  const outdated = src => { renew.add(src); later ||= requestAnimationFrame(() => {
+  /* Neu backen: kleine Flaechen im naechsten Bild. Was teuer war, wartet das Scrollen ab und kommt hoechstens so oft, dass es ein Sechstel der Zeit kostet */
+  const renew = new Set(), cost = new Map(); let later = 0, scrolled = -1e9;
+  const outdated = src => { if (!plates.has(src)) return; renew.add(src); later ||= setTimeout(again, clamp((cost.get(src) || 0) * 6, 16, 1000)); };
+  const again = () => {
+    if (performance.now() - scrolled < 150 && [...renew].some(s => cost.get(s) > 8)) { later = setTimeout(again, 160); return; }
     later = 0; for (const s of renew) plates.set(s, null); const was = new Set(renew); renew.clear(); all.forEach(n => { const st = state.get(n); if (st && (!st.src || was.has(st.src))) draw(n); });
-  }); };
+  };
+  const above = t => { if (t?.closest && !t.closest('.lg, .lg-slider, .lg-switch')) for (let z = t.closest('[data-lg-mirror]'); z; z = z.parentElement?.closest('[data-lg-mirror]')) outdated(z); };
   const srcSize = !refracts && new ResizeObserver(es => es.forEach(({ target: t }) => { const p = plates.get(t); if (p && p.lgSize !== t.offsetWidth + 'x' + t.offsetHeight) outdated(t); }));
-  const srcEdit = !refracts && new MutationObserver(es => { for (const e of es) { const t = e.target.nodeType === 1 ? e.target : e.target.parentElement; if (t && !t.closest('.lg, .lg-slider, .lg-switch')) outdated(t.closest('[data-lg-mirror]')); } });
+  const srcEdit = !refracts && new MutationObserver(es => { for (const t of new Set(es.map(e => e.target.nodeType === 1 ? e.target : e.target.parentElement))) above(t); });
+  if (!refracts) for (const t of ['transitionend', 'animationend']) addEventListener(t, e => above(e.target), true);   // eingeblendeter Inhalt: das Abbild soll den Endstand zeigen
   let awake = false;   // erst nach dem Laden und je Bild ein Glas: der Seitenaufbau wartet nie darauf
-  const wake = async () => { awake = true; for (const n of [...all]) if (n.closest('[data-lg-mirror]')) { draw(n); await new Promise(r => setTimeout(r, 16)); }
+  const wake = async () => { awake = true; for (const n of [...all]) if (n.closest('[data-lg-mirror]') || floats(n)) { draw(n); await new Promise(r => setTimeout(r, 16)); }
     if (document.querySelector('[data-lg-menu]')) for (const z of document.querySelectorAll('[data-lg-mirror]')) if (z.offsetHeight) { await new Promise(r => setTimeout(r, 120)); plateOf(z); } };   // fuer Menues bereitlegen, sonst stockt das erste Oeffnen
   if (mirrors) document.readyState === 'complete' ? setTimeout(wake) : addEventListener('load', () => setTimeout(wake));
   const rebake = () => plates.forEach((_, src) => outdated(src));
   if (!refracts) { document.fonts?.addEventListener('loadingdone', rebake); night.addEventListener('change', rebake); }
   function plateOf(src) {
     if (!plates.has(src)) { srcSize.observe(src); srcEdit.observe(src, { subtree: true, childList: true, characterData: true, attributeFilter: ['class', 'style', 'src', 'hidden'] }); }
-    if (!plates.get(src)) plates.set(src, src.querySelectorAll('*').length > MAXNODES ? 0 : bake(src));
+    if (plates.get(src) == null) { const t = performance.now(); plates.set(src, src.querySelectorAll('*').length > (src.dataset.lgMirror === 'page' ? MAXPAGE : MAXNODES) ? 0 : bake(src)); cost.set(src, performance.now() - t); }
     return plates.get(src);
+  }
+  /* Eigene Kopie fuer ein Glas. bare: anderes Glas bleibt darin leer, sonst saehe ein Knopf sich selbst */
+  function printOf(plate, bare) {
+    const c = plate.cloneNode(true); if (bare) for (const g of c.querySelectorAll('.lg')) { g.replaceChildren(); g.style.visibility = 'hidden'; g.style.boxShadow = 'none'; } return c;
+  }
+  /* Glas, das ueber der Seite stehen bleibt (feste Leiste). Es bricht die Flaechen mit data-lg-mirror="page", die gerade unter ihm liegen */
+  const floats = node => { for (let n = node; n; n = n.parentElement) if (/fixed|sticky/.test(getComputedStyle(n).position)) return true; return false; };
+  const pages = () => [...document.querySelectorAll('[data-lg-mirror=page]')].filter(z => z.offsetHeight);
+  /* Kopien unter schwebendem Glas nachfuehren: nur left/top, nichts wird neu gebacken. Neben der Flaeche (Ueberscrollen) bleibt die Kopie stehen und der echte Grund scheint durch */
+  function ride(node, st) {
+    const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - node.offsetWidth / 2, y = b.y + b.height / 2 - node.offsetHeight / 2, on = [];
+    for (const z of pages()) {
+      const a = z.getBoundingClientRect(); if (a.bottom < b.top - 200 || a.top > b.bottom + 200 || a.right < b.left || a.left > b.right || on.some(o => o.contains(z))) continue;
+      const plate = plateOf(z); if (!plate) continue;                  // zu gross: dann eben die Flaechen darin
+      on.push(z); let c = st.prints.get(z);
+      if (c?.plate !== plate) { const n = printOf(plate); n.plate = plate; c ? c.replaceWith(n) : st.pane.append(n); st.prints.set(z, c = n); }
+      const l = (a.x - x).toFixed(2) + 'px', t = (a.y - y).toFixed(2) + 'px'; if (c.lgAt !== l + t) { c.lgAt = l + t; c.style.left = l; c.style.top = t; }
+    }
+    for (const [z, c] of st.prints) if (!on.includes(z)) { c.remove(); st.prints.delete(z); }
+  }
+  /* Im Scroll-Ereignis selbst (gleiches Bild) und noch kurz danach, falls die Leiste sich selbst bewegt */
+  let riding = 0, until = 0;
+  const rideAll = () => { for (const n of all) { const st = state.get(n); if (st?.prints && n.isConnected) ride(n, st); } };
+  const coast = () => { rideAll(); riding = performance.now() < until ? requestAnimationFrame(coast) : 0; };
+  if (mirrors) {
+    addEventListener('scroll', () => { scrolled = performance.now(); until = scrolled + 250; rideAll(); riding ||= requestAnimationFrame(coast); }, { passive: true, capture: true });
+    addEventListener('transitionrun', e => { if (e.target.closest && !e.target.closest('[data-lg-mirror]')) { until = performance.now() + 700; riding ||= requestAnimationFrame(coast); } }, true);
+    addEventListener('resize', rideAll);
   }
   /* Safari 26 malt ein schwarzes Kaestchen, wenn ein Filter ganz ausserhalb des Bilds liegt (WebKit-Fehler 314999): dort haengt er darum nie */
   const glimpse = mirrors && new IntersectionObserver(es => es.forEach(e => { const st = state.get(e.target); if (st) { st.seen = e.isIntersecting; dress(st); } }));
-  const dress = st => { if (st.lens && st.mirror) st.lens.style.filter = st.seen && st.url ? st.url : ''; };
+  /* In Firefox sieht der backdrop-filter das Abbild unter sich nicht: Unschaerfe und Faerbung kommen dort gleich mit in den Filter */
+  const dress = st => { if (st.lens && st.mirror) st.lens.style.filter = !st.seen || !st.url ? '' : gecko ? `blur(var(--lg-blur)) ${st.url} saturate(var(--lg-sat)) brightness(var(--lg-bright))` : st.url; };
   function reflect(node, w, h, st) {
-    const drop = () => { if (st.mirror) { st.mirror.remove(); glimpse.unobserve(node); } st.mirror = st.src = st.copy = null; return false; };
+    const drop = () => { if (st.mirror) { st.mirror.remove(); glimpse.unobserve(node); } st.mirror = st.src = st.copy = st.prints = null; return false; };
     if (!mirrors || !awake || calm.matches || bold.matches || w * h > MAXAREA || node.matches('.lg-knob, .lg-seg, [data-lg-blob]') || node.parentElement.closest('.lg')) return drop();
-    const menu = node.matches('.lg-menu');
-    if (menu && (open?.menu !== node || !open.full || open.host.closest('dialog') || node.style.position === 'fixed' && scrollY > 4)) return drop();   // ueber einem Dialog oder einer aufgeloesten Scrollkante stimmte das Abbild nicht
+    const menu = node.matches('.lg-menu'), page = floats(node) && pages().length > 0;
+    if (menu && (open?.menu !== node || !open.full || open.host.closest('dialog') || !page && node.style.position === 'fixed' && scrollY > 4)) return drop();   // ueber einem Dialog oder einer aufgeloesten Scrollkante stimmte das Abbild nicht
+    if (!page !== !st.prints) drop();
+    const stage = () => { if (!st.mirror) { st.url = ''; st.mirror = add(node, 'lg-mirror'); glimpse.observe(node); st.mirror.inert = true; st.lens = add(st.mirror, ''); st.lens.style.cssText = 'position:absolute;inset:0'; st.lens.attachShadow({ mode: 'open' }); } };   // aussen Form, innen Filter: erst brechen, dann beschneiden
+    if (page) {
+      if (!st.prints) { stage(); st.prints = new Map(); st.pane = pane(); st.lens.shadowRoot.replaceChildren(st.pane); }
+      ride(node, st); return true;
+    }
+    if (!menu && floats(node)) return drop();                       // ohne Seitenabbild liefe die Kopie beim Scrollen dem Grund hinterher
     const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - w / 2, y = b.y + b.height / 2 - h / 2;      // Mitte: stimmt auch, waehrend der Knopf gedrueckt waechst
     const src = menu ? [...document.querySelectorAll('[data-lg-mirror]')].find(z => { const r = z.getBoundingClientRect(); return r.width && y >= r.y - .5 && y + h <= r.bottom + .5; }) : node.closest('[data-lg-mirror]'), a = src?.getBoundingClientRect();
     if (!a || x < a.x - .5 || y < a.y - .5 || x + w > a.right + .5 || y + h > a.bottom + .5) return drop();
-    if (!menu) for (let n = node; n !== src; n = n.parentElement) if (/fixed|sticky/.test(getComputedStyle(n).position)) return drop();   // liefe beim Scrollen dem Grund hinterher
     const plate = plateOf(src); if (!plate) return drop();
-    if (!st.mirror) { st.url = ''; st.mirror = add(node, 'lg-mirror'); glimpse.observe(node); st.mirror.inert = true; st.lens = add(st.mirror, ''); st.lens.style.cssText = 'position:absolute;inset:0'; st.lens.attachShadow({ mode: 'open' }); }   // aussen Form, innen Filter: erst brechen, dann beschneiden
-    if (st.plate !== plate || !st.copy) { st.plate = plate; st.copy = plate.cloneNode(true); st.lens.shadowRoot.replaceChildren(pane(st.copy)); }
+    stage();
+    if (st.plate !== plate || !st.copy) { st.plate = plate; st.copy = printOf(plate, true); st.lens.shadowRoot.replaceChildren(pane(st.copy)); }
     st.src = src; st.copy.style.left = x - a.x === 0 ? '0' : a.x - x + 'px'; st.copy.style.top = a.y - y + 'px';
     return true;
   }
@@ -391,7 +442,7 @@
         const box = own('div', `position:absolute;left:${-P}px;top:${-P}px;width:${w + 2 * P}px;height:${h + 2 * P}px;overflow:hidden;clip-path:${hole(P, P, w, h)}`), seam = own('div', `position:absolute;inset:${P - 1}px;border-radius:999px;border:1px solid var(--lg-seam)`); box.dataset.ring = '';
         for (const src of document.querySelectorAll('[data-lg-mirror]')) {
           const a = src.getBoundingClientRect(); if (a.bottom < b.top - P || a.top > b.bottom + P) continue;
-          const plate = plateOf(src)?.cloneNode(true); if (plate) { ring.push([src, plate]); box.append(plate); }
+          const baked = plateOf(src), plate = baked && printOf(baked, true); if (plate) { ring.push([src, plate]); box.append(plate); }
         }
         box.append(seam); copy.prepend(box);
       }

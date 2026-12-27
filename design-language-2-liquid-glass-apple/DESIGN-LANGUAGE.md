@@ -551,7 +551,7 @@ Je Punkt 0–10. **10** erfüllt und nichts zu verbessern · **7** kleine Abweic
 Für das Glas selbst gilt zusätzlich die Prüfliste in Design Language 1, Kapitel 12.
 
 ## 19. Grenzen
-- Volle Lichtbrechung gibt es in Chromium. Safari ab 26.4 bricht Knöpfe und Platten über Flächen mit `data-lg-mirror` sowie offene Menüs und die gezogene Linse; Leisten, Seitenleiste und Sheets zeigen dort Unschärfe, Sättigung und Glanzkante, ebenso alles in Firefox. Übersicht in Design Language 1, Kapitel 11. Auf einem echten iPhone nicht geprüft. Die Regeln hier hängen nicht davon ab.
+- Volle Lichtbrechung gibt es in Chromium. Safari ab 26.4 und Firefox brechen Knöpfe und Platten über Flächen mit `data-lg-mirror` sowie offene Menüs und die gezogene Linse, feste Leisten über `data-lg-mirror="page"`. Die Beispiel-App nutzt `page` wegen ihrer weichen Scrollkante nicht: Leisten, Seitenleiste und Sheets zeigen dort Unschärfe, Sättigung und Glanzkante, ebenso alles in älterem Safari. Übersicht in Design Language 1, Kapitel 11. Auf einem echten iPhone nicht geprüft. Die Regeln hier hängen nicht davon ab.
 - Der Ton des Glases kommt aus `data-lg-bg` oder dem Systemthema, nicht aus den Pixeln darunter.
 - Bei reiner Schriftvergrösserung (nicht Seitenzoom) bleiben Tab-Titel und Glasknopf-Text in px.
 - Das Verhalten (Dialog, Verlauf, Suche) steckt im Script von `beispiel.html`, nicht in einer Bibliothek. In Frameworks die Abläufe aus Kapitel 7 und 8 übernehmen, nach dem Einfügen `LiquidGlass.init(element)` aufrufen und ein `.lg` nie als direktes Kind eines Behälters entfernen, sondern samt Hülle.

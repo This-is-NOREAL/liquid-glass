@@ -221,7 +221,7 @@ button.lg, a.lg, .lg-btn {
 .lg[data-lg-blob]::before { box-shadow: none; -webkit-mask: var(--lg-mask, none) 0 0 / 100% 100%; mask: var(--lg-mask, none) 0 0 / 100% 100%; }
 .lg[data-lg-blob]::after { inset: -32px; padding: 0; background: var(--lg-rimimg, none) 0 0 / 100% 100% no-repeat; -webkit-mask: none; mask: none; }
 
-/* Abbild des Grunds (Safari ab 26.4, Glas ueber [data-lg-mirror]): liegt unter Fuellung und backdrop-filter; seinen filter: url() setzt das Script */
+/* Abbild des Grunds (Safari ab 26.4 und Firefox, Glas ueber [data-lg-mirror]): liegt unter Fuellung und backdrop-filter; seinen filter: url() setzt das Script */
 .lg > .lg-mirror { all: initial; position: absolute; inset: 0; z-index: -2; overflow: hidden; border-radius: inherit; pointer-events: none; user-select: none; -webkit-user-select: none; }
 
 /* ---- Bedienungshilfen ---- */

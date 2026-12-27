@@ -10,7 +10,14 @@ Zwei Design Languages für das Web im Stil von Apples Liquid Glass.
 
 Lokal starten: `python3 -m http.server` in diesem Ordner, dann die Seiten im Browser öffnen.
 
-Die volle Lichtbrechung läuft in Chrome und Edge. Safari und Firefox zeigen eine einfachere Darstellung.
+Die Lichtbrechung läuft in Chrome und Edge ohne Zutun. In Safari ab 26.4 (auch iPhone und iPad) und in Firefox läuft sie, wenn der Inhalt `data-lg-mirror="page"` trägt:
+
+```html
+<main data-lg-mirror="page"> … Inhalt … </main>
+<header style="position:fixed"><nav class="lg"> … </nav></header>
+```
+
+Älteres Safari zeigt eine einfachere Darstellung ohne Brechung.
 
 `liquid-glass.css` und `liquid-glass.js` liegen dreimal vor und sollen gleich bleiben. Die Quelle ist `design-language-1-liquid-glass/`.
 
