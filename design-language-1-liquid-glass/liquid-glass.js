@@ -129,12 +129,16 @@
   const el = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); p.append(e); return e; };
   /* steps = [{ map, power(m) }]: several refractions in a row, each with its own strength (menu: the button edge goes, the menu edge comes).
      Region in percent: maps stretch with the body. f.lgPower(x) sets the strength without a new map. */
-  function makeFilter(steps, disp = 0, hue, ground) {
+  function makeFilter(steps, disp = 0, hue, ground, lite) {
     if (!defs) {
       const svg = el('svg', { width: 0, height: 0, 'aria-hidden': 'true', style: 'position:absolute;pointer-events:none' }, document.body);
       defs = el('defs', {}, svg);
     }
     const f = el('filter', { id: 'lg' + ++uid, x: 0, y: 0, width: '100%', height: '100%', 'color-interpolation-filters': 'sRGB' }, defs), set = [];
+    if (lite) {                                                   // a single sample, for as long as the ground is moving
+      const [{ map }] = steps; el('feImage', { href: map.urls[0], preserveAspectRatio: 'none', result: 'm' }, f);
+      const d = el('feDisplacementMap', { in: 'SourceGraphic', in2: 'm', xChannelSelector: 'R', yChannelSelector: 'G' }, f); f.lgPower = x => d.setAttribute('scale', map.scale * x); f.lgPower(1); return f;
+    }
     const wide = disp > .4, N = wide && refracts ? 6 : 4, taps = [...Array(N).keys()];       // strong color fringe: six samples in Chromium so that it blends smoothly; WebKit computes on the CPU, so four there
     taps.forEach(t => {
       let from = 'SourceGraphic';
@@ -293,6 +297,7 @@
   if (!refracts) for (const t of ['transitionend', 'animationend']) addEventListener(t, e => above(e.target), true);   // content that faded in: the copy should show the final state
   let awake = false;   // only after loading and one glass per frame: building the page never waits for this
   const wake = async () => { awake = true; for (const n of [...all]) if (n.closest('[data-lg-mirror]') || floats(n)) { draw(n); await new Promise(r => setTimeout(r, 16)); }
+    if ([...all].some(n => state.get(n)?.prints)) { for (const z of pages()) if (!z.parentElement.closest('[data-lg-mirror=page]')) { plateOf(z); await new Promise(r => setTimeout(r, 16)); } rideAll(true); }   // every area ready before the first scroll
     if (document.querySelector('[data-lg-menu]')) for (const z of document.querySelectorAll('[data-lg-mirror]')) if (z.offsetHeight) { await new Promise(r => setTimeout(r, 120)); plateOf(z); } };   // prepare for menus, otherwise the first opening stutters
   if (mirrors) document.readyState === 'complete' ? setTimeout(wake) : addEventListener('load', () => setTimeout(wake));
   const rebake = () => plates.forEach((_, src) => outdated(src));
@@ -310,30 +315,39 @@
   const floats = node => { for (let n = node; n; n = n.parentElement) if (/fixed|sticky/.test(getComputedStyle(n).position)) return true; return false; };
   const pages = () => [...document.querySelectorAll('[data-lg-mirror=page]')].filter(z => z.offsetHeight);
   /* Move copies along beneath floating glass: only left/top, nothing is rebaked. Next to the area (overscrolling) the copy stays put and the real background shows through */
-  function ride(node, st) {
-    const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - node.offsetWidth / 2, y = b.y + b.height / 2 - node.offsetHeight / 2, on = [];
+  function ride(node, st, all) {
+    const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - node.offsetWidth / 2, y = b.y + b.height / 2 - node.offsetHeight / 2 + lead, on = [];
     for (const z of pages()) {
-      const a = z.getBoundingClientRect(); if (a.bottom < b.top - 200 || a.top > b.bottom + 200 || a.right < b.left || a.left > b.right || on.some(o => o.contains(z))) continue;
-      const plate = plateOf(z); if (!plate) continue;                  // too large: use the areas inside it instead
+      const a = z.getBoundingClientRect(); if (!all && (a.bottom < b.top - 200 || a.top > b.bottom + 200) || a.right < b.left || a.left > b.right || on.some(o => o.contains(z))) continue;
+      const plate = plateOf(z); if (!plate) { st.prints.get(z)?.remove(); st.prints.delete(z); continue; }                  // too large: use the areas inside it instead
       on.push(z); let c = st.prints.get(z);
       if (c?.plate !== plate) { const n = printOf(plate); n.plate = plate; c ? c.replaceWith(n) : st.pane.append(n); st.prints.set(z, c = n); }
       const l = (a.x - x).toFixed(2) + 'px', t = (a.y - y).toFixed(2) + 'px'; if (c.lgAt !== l + t) { c.lgAt = l + t; c.style.left = l; c.style.top = t; }
     }
-    for (const [z, c] of st.prints) if (!on.includes(z)) { c.remove(); st.prints.delete(z); }
+    for (const [z, c] of st.prints) if (!on.includes(z)) {   // out of reach: park the copy, cloning it again in the middle of a scroll would stutter
+      if (!z.isConnected || on.some(o => o.contains(z))) { c.remove(); st.prints.delete(z); } else if (c.lgAt) { c.lgAt = ''; c.style.top = '-99999px'; }
+    }
   }
   /* In the scroll event itself (same frame) and for a short while after, in case the bar moves by itself */
-  let riding = 0, until = 0;
-  const rideAll = () => { for (const n of all) { const st = state.get(n); if (st?.prints && n.isConnected) ride(n, st); } };
-  const coast = () => { rideAll(); riding = performance.now() < until ? requestAnimationFrame(coast) : 0; };
+  let riding = 0, until = 0, brisk = false;
+  const rideAll = every => { for (const n of all) { const st = state.get(n); if (st?.prints && n.isConnected) ride(n, st, every === true); } };
+  const pace = on => { if (brisk !== on) { brisk = on; all.forEach(n => { const st = state.get(n); if (st?.prints) dress(st); }); } };
+  const coast = () => { if (performance.now() - scrolled > 50) lead = speed = 0; rideAll(); riding = performance.now() < until ? requestAnimationFrame(coast) : 0; if (!riding) pace(false); };
+  /* Touch devices scroll on their own thread and show our copy about a frame late. So it is placed where the page will be one frame on, never past either end */
+  const touch = webkit && navigator.maxTouchPoints > 0; let lead = 0, speed = 0, lastY = 0;
+  const foresee = () => {
+    const y = scrollY, now = performance.now(), dt = now - scrolled, v = dt > 4 && dt < 50 ? (y - lastY) / dt : 0; lastY = y;
+    speed = v * speed > 0 ? (v + speed) / 2 : v; lead = clamp(clamp(speed * 16.7, -60, 60), Math.min(0, -y), Math.max(0, root.scrollHeight - innerHeight - y));
+  };
   if (mirrors) {
-    addEventListener('scroll', () => { scrolled = performance.now(); until = scrolled + 250; rideAll(); riding ||= requestAnimationFrame(coast); }, { passive: true, capture: true });
+    addEventListener('scroll', e => { if (touch && e.target === document) foresee(); scrolled = performance.now(); until = scrolled + 250; pace(true); rideAll(); riding ||= requestAnimationFrame(coast); }, { passive: true, capture: true });
     addEventListener('transitionrun', e => { if (e.target.closest && !e.target.closest('[data-lg-mirror]')) { until = performance.now() + 700; riding ||= requestAnimationFrame(coast); } }, true);
     addEventListener('resize', rideAll);
   }
   /* Safari 26 paints a black box when a filter lies completely off screen (WebKit bug 314999): so it is never attached there */
   const glimpse = mirrors && new IntersectionObserver(es => es.forEach(e => { const st = state.get(e.target); if (st) { st.seen = e.isIntersecting; dress(st); } }));
   /* In Firefox the backdrop-filter does not see the mirror copy beneath it: there, blur and tint go straight into the filter */
-  const dress = st => { if (st.lens && st.mirror) st.lens.style.filter = !st.seen || !st.url ? '' : gecko ? `blur(var(--lg-blur)) ${st.url} saturate(var(--lg-sat)) brightness(var(--lg-bright))` : st.url; };
+  const dress = st => { if (!st.lens || !st.mirror) return; const url = brisk && st.prints && st.quick || st.url; st.lens.style.filter = !st.seen || !url ? '' : gecko ? `blur(var(--lg-blur)) ${url} saturate(var(--lg-sat)) brightness(var(--lg-bright))` : url; };
   function reflect(node, w, h, st) {
     const drop = () => { if (st.mirror) { st.mirror.remove(); glimpse.unobserve(node); } st.mirror = st.src = st.copy = st.prints = null; return false; };
     if (!mirrors || !awake || calm.matches || bold.matches || w * h > MAXAREA || node.matches('.lg-knob, .lg-seg, [data-lg-blob]') || node.parentElement.closest('.lg')) return drop();
@@ -360,7 +374,7 @@
   const seen = (at, o, B) => { let s = B; while (s > 0 && s + lens(s, o, B) > at) s -= .25; return s; };
 
   function draw(node) {
-    if (!node.isConnected) { if (!node.matches('.lg-menu')) all.delete(node); state.get(node)?.f?.remove(); return; }
+    if (!node.isConnected) { if (!node.matches('.lg-menu')) all.delete(node); state.get(node)?.f?.remove(); state.get(node)?.lite?.remove(); return; }
     const w = node.offsetWidth, h = node.offsetHeight; if (!w || !h) return;
     const H = Math.min(w, h) / 2, blob = node.dataset.lgBlob, kind = node.dataset.lgKind || node.dataset.lg || 'regular';
     node.dataset.lgSize = H < 40 ? 's' : H < 90 ? 'm' : 'l';
@@ -393,11 +407,11 @@
   }
   /* Attach the filter as soon as its maps are decoded; the old one stays until then */
   function wear(node, st, f, ready) {
-    const old = st.f, turn = st.turn = (st.turn || 0) + 1;
-    st.f = f; if (st.power !== undefined) f.lgPower(st.power);
+    const old = st.f, prev = st.lite, turn = st.turn = (st.turn || 0) + 1;
+    const lite = st.lite = st.prints ? makeFilter([{ map: st.map }], 0, null, null, true) : null; st.f = f; if (st.power !== undefined) f.lgPower(st.power);
     return ready.then(() => new Promise(done => requestAnimationFrame(() => {
-      if (turn === st.turn) { if (st.mirror) { st.url = `url(#${f.id})`; dress(st); } else if (refracts) node.style.setProperty('--lg-ref', `url(#${f.id})`); node.toggleAttribute('data-lg-hue', node.dataset.lg === 'tint' && !st.mirror); }
-      setTimeout(() => old?.remove(), 80); done();
+      if (turn === st.turn) { if (st.mirror) { st.url = `url(#${f.id})`; st.quick = lite && `url(#${lite.id})`; dress(st); } else if (refracts) node.style.setProperty('--lg-ref', `url(#${f.id})`); node.toggleAttribute('data-lg-hue', node.dataset.lg === 'tint' && !st.mirror); }
+      setTimeout(() => { old?.remove(); prev?.remove(); }, 80); done();
     })));
   }
   const power = (node, x) => { const st = state.get(node) || {}; state.set(node, st); st.power = x; st.f?.lgPower(x); };
