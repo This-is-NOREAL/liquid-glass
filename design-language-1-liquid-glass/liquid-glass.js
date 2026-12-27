@@ -252,6 +252,15 @@
       for (const p of props) { const v = cs.getPropertyValue(p); if (v !== mine.getPropertyValue(p)) css += p + ':' + v + ';'; }
       return css + 'animation:none;transition:none;will-change:auto;-webkit-backdrop-filter:none;backdrop-filter:none;' + (/auto|scroll/.test(cs.overflow) ? 'overflow:hidden;' : '') + (solid ? 'visibility:hidden;' : '') + (cs.position === 'sticky' ? 'position:relative;inset:auto;' : '');   // nichts darf eine eigene Ebene bilden: WebKit liesse sonst den ganzen Filter weg
     }).forEach((css, i) => { row[i][0].style.cssText = css; });
+    /* WebKit drops the whole filter when a negative z-index sits inside another one. The inner element moves to the front of its parent instead, and its siblings are positioned so they still paint above it */
+    const styles = new Map(pairs), sunk = pairs.filter(([, cs]) => cs.position !== 'static' && cs.zIndex < 0).map(p => p[0]);
+    for (const c of sunk) if (sunk.some(o => o !== c && o.contains(c))) {
+      const up = c.parentNode; c.style.zIndex = 0; if (styles.get(c).position === 'absolute') up.prepend(c);
+      for (const k of [...up.childNodes]) {
+        if (k.nodeType === 3 && k.data.trim()) { const t = document.createElement('span'); t.style.position = 'relative'; k.replaceWith(t); t.append(k); }
+        else if (styles.get(k)?.position === 'static' && ![...k.querySelectorAll('*')].some(n => styles.get(n)?.position === 'absolute')) k.style.position = 'relative';
+      }
+    }
     /* Oberster Aussenabstand: laeuft im Original durch die Flaeche hindurch, in der Kopie nicht. Der Unterschied kommt am ersten Kind wieder weg */
     const lead = !parts && pairs.find(([c, cs, , n]) => n?.parentElement === src && /static|relative/.test(cs.position) && cs.float === 'none' && n.offsetHeight);
     if (lead) {
@@ -268,6 +277,7 @@
     }
     const base = [src]; while (base[0] && /^(transparent|rgba\(.*, 0\))$/.test(getComputedStyle(base[0]).backgroundColor)) base.unshift(base[0].parentElement);
     copy.style.cssText += `position:absolute;margin:0;right:auto;bottom:auto;box-sizing:border-box;width:${src.offsetWidth}px;height:${src.offsetHeight}px;background-color:${base[0] ? getComputedStyle(base[0]).backgroundColor : 'Canvas'}`;
+    if (base[0] !== src) copy.style.zIndex = 0;                      // ground comes from an ancestor: content with a negative z-index belongs above it, not behind it
     copy.lgSize = src.offsetWidth + 'x' + src.offsetHeight; return copy;
   }
   /* Neu backen: kleine Flaechen im naechsten Bild. Was teuer war, wartet das Scrollen ab und kommt hoechstens so oft, dass es ein Sechstel der Zeit kostet */
