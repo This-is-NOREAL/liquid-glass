@@ -367,7 +367,7 @@
   };
   /* We can only redraw 60 times a second, Safari scrolls up to 120 times. In between, a scroll timeline moves the refracted picture with the page on the compositor; every frame of
      ours puts it back in place. The picture is taller than the glass by PAD on both sides, so its edge never shows. <html data-lg-glide="0 to 1">: how much of the way it moves along, 0 = off */
-  const GLIDE = touch && 'ScrollTimeline' in window ? clamp(parseFloat(root.dataset.lgGlide || 1) || 0, 0, 1) : 0, PAD = GLIDE ? 24 : 0;
+  const GLIDE = touch && 'ScrollTimeline' in window ? clamp(parseFloat(root.dataset.lgGlide || .6) || 0, 0, 1) : 0, PAD = GLIDE ? 24 : 0;
   function glide(st) {
     const max = Math.max(0, root.scrollHeight - innerHeight), y = clamp(scrollY + lead, 0, max) * GLIDE, s = st.lens.style;
     if (st.glideMax !== max) { st.glide?.cancel(); st.glideMax = max; st.glide = max ? st.lens.animate({ transform: ['translateY(0px)', `translateY(${-max * GLIDE}px)`] }, { timeline: new ScrollTimeline({ source: root, axis: 'block' }), fill: 'both' }) : null; }
