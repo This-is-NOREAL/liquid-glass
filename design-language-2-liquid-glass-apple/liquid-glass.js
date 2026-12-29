@@ -277,6 +277,7 @@
       const mine = getComputedStyle(c); let css = '';
       props ||= [...cs].filter(p => !/^(--|anim|trans(ition|form-o)|persp|content|cursor|(min-|max-)?(inline|block)-size|.*-(inline|block))/.test(p));
       for (const p of props) { const v = cs.getPropertyValue(p); if (v !== mine.getPropertyValue(p)) css += p + ':' + v + ';'; }
+      if (!c.parentElement || parts && c.parentElement === copy) css += 'font-family:' + cs.fontFamily + ';';   // WebKit keeps the page's font even under all: initial, so the comparison finds nothing, and inside a button the copy would take the button's font
       return css + 'animation:none;transition:none;will-change:auto;-webkit-backdrop-filter:none;backdrop-filter:none;' + (/auto|scroll/.test(cs.overflow) ? 'overflow:hidden;' : '') + (solid ? 'visibility:hidden;' : '') + (cs.position === 'sticky' ? 'position:relative;inset:auto;' : '');   // nichts darf eine eigene Ebene bilden: WebKit liesse sonst den ganzen Filter weg
     }).forEach((css, i) => { row[i][0].style.cssText = css; });
     /* WebKit drops the whole filter when a negative z-index sits inside another one. The inner element moves to the front of its parent instead, and its siblings are positioned so they still paint above it */
