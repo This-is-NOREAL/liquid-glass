@@ -65,7 +65,7 @@
   /* Abstandsfelder: liefern [Tiefe, nx, ny] (n = nach aussen) */
   function rectField(w, h, r, soft) {
     const rf = clamp(Math.max(r, soft), 0, Math.min(w, h) / 2);
-    return (x, y) => {
+    const f = (x, y) => {
       const px = x - w / 2, py = y - h / 2, ax = Math.abs(px), ay = Math.abs(py);
       const qx = ax - w / 2 + r, qy = ay - h / 2 + r;
       const s = r - Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - Math.min(Math.max(qx, qy), 0);
@@ -74,6 +74,7 @@
       const l = Math.hypot(nx, ny);
       return [s, Math.sign(px) * nx / l, Math.sign(py) * ny / l];
     };
+    f.rect = [r, rf]; return f;
   }
   function blobField(shapes, k) {
     const one = shapes.map(([x, y, w, h, r]) => (X, Y) => {
@@ -92,7 +93,7 @@
 
   const canvas = (w, h, paint) => {
     const c = document.createElement('canvas'); c.width = w; c.height = h;
-    const x = c.getContext('2d'), img = x.createImageData(w, h);
+    const x = c.getContext('2d', { willReadFrequently: true }), img = x.createImageData(w, h);   // stays in main memory: no detour over the graphics chip just to read it back
     paint(img.data); x.putImageData(img, 0, 0); return c.toDataURL();
   };
 
@@ -106,6 +107,25 @@
     const urls = TAPS.map(([tx, ty]) => canvas(W, G, D => {
       const P = new Uint32Array(D.buffer), calm = 0xff008080;
       tx /= dpr; ty /= dpr;
+      if (field.rect) {                                            // same sums as below for a plain rounded rectangle, without a call and two arrays per pixel: several times faster
+        const [r, rf] = field.rect, hw = w / 2, hh = h / 2, B = o.bevel || H, from = Math.ceil(inset * W / w - .5), to = Math.floor((w - inset) * W / w - .5); P.fill(calm);
+        for (let j = 0; j < G; j++) {
+          const Y = pad ? clamp((j + .5) * tall / G - pad, .5, h - .5) : (j + .5) * h / G, py = Y + ty - hh, ay = Math.abs(py), qy = ay - hh + r, dy = Math.max(qy, 0), my = Math.max(ay - hh + rf, 0), flat = Y > inset && Y < h - inset;
+          let run = 0, end = 0;                                    // between the round ends of a row every pixel is the same: worked out once, then filled
+          if (my) { const lo = Math.ceil((Math.max(r, rf) - tx) * W / w + .5), hi = Math.floor((w - Math.max(r, rf) - tx) * W / w - 1.5); if (hi > lo && !(flat && from < to)) { run = lo; end = hi; } }
+          for (let k = 0, i = j * W; k < W; k++, i++) {
+            if (end && k === run + 1) { P.fill(P[i - 1], i, i + end - run); i += end - run - 1; k = end; continue; }
+            if (flat && k > from && k < to) { i += to - 1 - k; k = to - 1; continue; }
+            const X = (k + .5) * w / W; if (flat && X > inset && X < w - inset) continue;
+            const px = X + tx - hw, ax = Math.abs(px), qx = ax - hw + r, dx = Math.max(qx, 0), s = r - Math.sqrt(dx * dx + dy * dy) - Math.min(Math.max(qx, qy), 0); if (s >= o.bevel) continue;
+            let nx = Math.max(ax - hw + rf, 0), ny = my; if (!nx && !ny) w - 2 * ax < h - 2 * ay ? nx = 1 : ny = 1;
+            const l = Math.sqrt(nx * nx + ny * ny); nx = Math.sign(px) * nx / l; ny = Math.sign(py) * ny / l;
+            const f = clamp(s, 0, H) * 8, n = f | 0, a = lut[n] + (lut[n + 1] - lut[n]) * (f - n), d = Math.min(o.side ? a + (flank[n] + (flank[n + 1] - flank[n]) * (f - n) - a) * nx * nx : a, max - 1);
+            P[i] = (0xff000000 | Math.round(255 * clamp(1.6 - 4 * s / B, 0, 1)) << 16 | Math.round(127.5 + (ty - ny * d) * unit) << 8 | Math.round(127.5 + (tx - nx * d) * unit)) >>> 0;
+          }
+        }
+        return;
+      }
       for (let j = 0, i = 0; j < G; j++) for (let k = 0; k < W; k++, i++) {
         const X = (k + .5) * w / W, Y = pad ? clamp((j + .5) * tall / G - pad, .5, h - .5) : (j + .5) * h / G;   // pad: beyond the edge the refraction of the edge carries on
         if (X > inset && X < w - inset && Y > inset && Y < h - inset) { P[i] = calm; continue; }
@@ -127,6 +147,7 @@
   };
 
   const el = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); p.append(e); return e; };
+  const dye = (f, hue) => { const t = el('feComponentTransfer', {}, f); ['R', 'G', 'B'].forEach((c, i) => el('feFunc' + c, { type: 'linear', slope: .45 * hue[i], intercept: .55 * hue[i] }, t)); };
   /* steps = [{ map, power(m) }]: mehrere Brechungen nacheinander, jede mit eigener Staerke (Menue: Knopfkante geht, Menuekante kommt).
      Bereich in Prozent: Karten dehnen sich mit dem Koerper. f.lgPower(x) stellt die Staerke ohne neue Karte. */
   function makeFilter(steps, disp = 0, hue, ground, lite) {
@@ -137,7 +158,9 @@
     const f = el('filter', { id: 'lg' + ++uid, x: 0, y: 0, width: '100%', height: '100%', 'color-interpolation-filters': 'sRGB' }, defs), set = [];
     if (lite) {                                                   // a single sample, for as long as the ground is moving
       const [{ map }] = steps; el('feImage', { href: map.urls[0], preserveAspectRatio: 'none', result: 'm' }, f);
-      const d = el('feDisplacementMap', { in: 'SourceGraphic', in2: 'm', xChannelSelector: 'R', yChannelSelector: 'G' }, f); f.lgPower = x => d.setAttribute('scale', map.scale * x); f.lgPower(1); return f;
+      const d = el('feDisplacementMap', { in: 'SourceGraphic', in2: 'm', xChannelSelector: 'R', yChannelSelector: 'G', result: 't' }, f); f.lgPower = x => d.setAttribute('scale', map.scale * x); f.lgPower(1);
+      if (refracts) { const m = el('feMerge', {}, f); ['SourceGraphic', 't'].forEach(i => el('feMergeNode', { in: i }, m)); }
+      if (hue) dye(f, hue); return f;
     }
     const wide = disp > .4, N = wide && refracts ? 6 : 4, taps = [...Array(N).keys()];       // kraeftiger Farbsaum: in Chromium sechs Proben, damit er verlaeuft; WebKit rechnet auf dem Prozessor, dort vier
     taps.forEach(t => {
@@ -168,7 +191,7 @@
       const u = el('feMerge', { result: 'u' }, f); taps.forEach(t => el('feMergeNode', { in: 't' + t + (steps.length - 1) }, u)); el('feComposite', { in: 'o', in2: 'u', operator: 'in' }, f);
     }
     if (hue) {                                                    // Farbglas: Grund mal Farbe, die Tiefen auf 55 % angehoben
-      const t = el('feComponentTransfer', {}, f); ['R', 'G', 'B'].forEach((c, i) => el('feFunc' + c, { type: 'linear', slope: .45 * hue[i], intercept: .55 * hue[i] }, t));
+      dye(f, hue);
     }
     f.lgPower = x => set.forEach(s => s(x)); f.lgPower(1);
     return f;
@@ -294,7 +317,14 @@
   const above = t => { if (t?.closest && !t.closest('.lg, .lg-slider, .lg-switch')) for (let z = t.closest('[data-lg-mirror]'); z; z = z.parentElement?.closest('[data-lg-mirror]')) outdated(z); };
   const srcSize = !refracts && new ResizeObserver(es => es.forEach(({ target: t }) => { const p = plates.get(t); if (p && p.lgSize !== t.offsetWidth + 'x' + t.offsetHeight) outdated(t); }));
   const srcEdit = !refracts && new MutationObserver(es => { for (const t of new Set(es.map(e => e.target.nodeType === 1 ? e.target : e.target.parentElement))) above(t); });
-  if (!refracts) for (const t of ['transitionend', 'animationend']) addEventListener(t, e => above(e.target), true);   // eingeblendeter Inhalt: das Abbild soll den Endstand zeigen
+  /* Hovering a link ends in a transition too. What is back to the look the copy already has needs no new copy, and a colour under the pointer can wait until it has gone back */
+  let bakes = 0; const looks = new WeakMap(), look = e => getComputedStyle(e.target, e.pseudoElement || null).getPropertyValue(e.propertyName);
+  const start = e => { try { const k = document.getAnimations().find(a => a.transitionProperty === e.propertyName && a.effect.target === e.target && (a.effect.pseudoElement || '') === e.pseudoElement).effect.getKeyframes()[0]; return k[e.propertyName.replace(/-(.)/g, (_, c) => c.toUpperCase())]; } catch { return look(e); } };   // the event comes a moment into the change: the first keyframe is the value before it
+  if (mirrors) addEventListener('transitionrun', e => {
+    if (!e.target.closest?.('[data-lg-mirror]')) return; let m = looks.get(e.target); if (m?.bakes !== bakes) looks.set(e.target, m = { bakes }); m[e.pseudoElement + e.propertyName] ??= start(e);
+  }, true);
+  const settled = e => { const m = looks.get(e.target), v = m?.bakes === bakes && m[e.pseudoElement + e.propertyName]; return v && (v === look(e) || /color|shadow|fill|stroke/.test(e.propertyName) && e.target.matches(':hover')); };
+  if (!refracts) for (const t of ['transitionend', 'animationend']) addEventListener(t, e => { if (t === 'animationend' || !settled(e)) above(e.target); }, true);   // eingeblendeter Inhalt: das Abbild soll den Endstand zeigen
   let awake = false;   // erst nach dem Laden und je Bild ein Glas: der Seitenaufbau wartet nie darauf
   const wake = async () => { awake = true; for (const n of [...all]) if (n.closest('[data-lg-mirror]') || floats(n)) { draw(n); await new Promise(r => setTimeout(r, 16)); }
     if ([...all].some(n => state.get(n)?.prints)) { for (const z of pages()) if (!z.parentElement.closest('[data-lg-mirror=page]')) { plateOf(z); await new Promise(r => setTimeout(r, 16)); } rideAll(true); }   // every area ready before the first scroll
@@ -304,7 +334,7 @@
   if (!refracts) { document.fonts?.addEventListener('loadingdone', rebake); night.addEventListener('change', rebake); }
   function plateOf(src) {
     if (!plates.has(src)) { srcSize.observe(src); srcEdit.observe(src, { subtree: true, childList: true, characterData: true, attributeFilter: ['class', 'style', 'src', 'hidden'] }); }
-    if (plates.get(src) == null) { const t = performance.now(); plates.set(src, src.querySelectorAll('*').length > (src.dataset.lgMirror === 'page' ? MAXPAGE : MAXNODES) ? 0 : bake(src)); cost.set(src, performance.now() - t); }
+    if (plates.get(src) == null) { const t = performance.now(); bakes++; plates.set(src, src.querySelectorAll('*').length > (src.dataset.lgMirror === 'page' ? MAXPAGE : MAXNODES) ? 0 : bake(src)); cost.set(src, performance.now() - t); }
     return plates.get(src);
   }
   /* Eigene Kopie fuer ein Glas. bare: anderes Glas bleibt darin leer, sonst saehe ein Knopf sich selbst */
@@ -322,23 +352,29 @@
     const off = probe.getBoundingClientRect().top - root.getBoundingClientRect().top - y; return clamp(off, Math.min(0, -over), Math.max(0, -over));
   };
   /* Kopien unter schwebendem Glas nachfuehren: nur left/top, nichts wird neu gebacken. Neben der Flaeche (Ueberscrollen) bleibt die Kopie stehen und der echte Grund scheint durch */
-  function ride(node, st, all) {
+  function ride(node, st, all, areas = pages().map(z => [z, z.getBoundingClientRect()])) {
+    const put = [];
     const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - node.offsetWidth / 2, y = b.y + b.height / 2 - node.offsetHeight / 2 + lead - (st.fixed ? slip : 0) - PAD, on = [];
-    for (const z of pages()) {
-      const a = z.getBoundingClientRect(); if (!all && (a.bottom < b.top - 200 || a.top > b.bottom + 200) || a.right < b.left || a.left > b.right || on.some(o => o.contains(z))) continue;
+    for (const [z, a] of areas) {
+      if (!all && (a.bottom < b.top - 200 || a.top > b.bottom + 200) || a.right < b.left || a.left > b.right || on.some(o => o.contains(z))) continue;
       const plate = plateOf(z); if (!plate) { st.prints.get(z)?.remove(); st.prints.delete(z); continue; }                  // zu gross: dann eben die Flaechen darin
       on.push(z); let c = st.prints.get(z);
       if (c?.plate !== plate) { const n = printOf(plate); n.plate = plate; c ? c.replaceWith(n) : st.pane.append(n); st.prints.set(z, c = n); }
-      const l = (a.x - x).toFixed(2) + 'px', t = (a.y - y).toFixed(2) + 'px'; if (c.lgAt !== l + t) { c.lgAt = l + t; c.style.left = l; c.style.top = t; }
+      const l = (a.x - x).toFixed(2) + 'px', t = (a.y - y).toFixed(2) + 'px'; if (c.lgAt !== l + t) { c.lgAt = l + t; put.push(() => { c.style.left = l; c.style.top = t; }); }
     }
     for (const [z, c] of st.prints) if (!on.includes(z)) {   // out of reach: park the copy, cloning it again in the middle of a scroll would stutter
-      if (!z.isConnected || on.some(o => o.contains(z))) { c.remove(); st.prints.delete(z); } else if (c.lgAt) { c.lgAt = ''; c.style.top = '-99999px'; }
+      if (!z.isConnected || on.some(o => o.contains(z))) { c.remove(); st.prints.delete(z); } else if (c.lgAt) { c.lgAt = ''; put.push(() => { c.style.top = '-99999px'; }); }
     }
+    return put;
   }
   /* Im Scroll-Ereignis selbst (gleiches Bild) und noch kurz danach, falls die Leiste sich selbst bewegt */
-  let riding = 0, until = 0, brisk = false, slip = 0;
-  const rideAll = every => { slip = bounce(); for (const n of all) { const st = state.get(n); if (st?.prints && n.isConnected) { ride(n, st, every === true); if (GLIDE) glide(st); } } };
-  const pace = on => { if (brisk !== on) { brisk = on; all.forEach(n => { const st = state.get(n); if (st?.prints) dress(st); }); } };
+  let riding = 0, until = 0, brisk = false, slip = 0, done = false, sway = 0;   // done: this frame's scroll event has already placed the copies; sway: until when a bar may be moving by itself
+  const rideAll = every => {                                       // first read everything, then write: one layout per frame however many bars there are
+    const on = []; for (const n of all) { const st = state.get(n); if (st?.prints && n.isConnected) on.push([n, st]); } if (!on.length) return;
+    slip = bounce(); const areas = pages().map(z => [z, z.getBoundingClientRect()]), max = Math.max(0, root.scrollHeight - innerHeight), at = scrollY, put = on.map(([n, st]) => ride(n, st, every === true, areas));
+    put.forEach(w => w.forEach(f => f())); if (GLIDE) on.forEach(([, st]) => glide(st, max, at));
+  };
+  const pace = on => { if (brisk !== on) { brisk = on; all.forEach(n => { const st = state.get(n); if (st?.prints || refracts && st?.quick) dress(st, n); }); } };
   /* No prediction holds in a hard fling. Above 3 px/ms the copy goes within two frames and leaves the plain, clear glass, which the browser keeps in step by itself.
      It returns softly below 2. Two thresholds, so it never flickers in between */
   let solid = 1, plain = false;
@@ -347,7 +383,7 @@
     const x = clamp(plain ? 0 : 1, solid - .5, solid + .15); if (x === solid) return; solid = x;
     for (const n of all) { const st = state.get(n); if (st?.prints) st.mirror.style.opacity = x < 1 ? x.toFixed(3) : ''; }
   };
-  const coast = () => { if (performance.now() - scrolled > 50) lead = speed = 0; rideAll(); if (touch) yieldTo(); riding = performance.now() < until || solid < 1 ? requestAnimationFrame(coast) : 0; if (!riding) pace(false); };
+  const coast = () => { if (performance.now() - scrolled > 50) lead = speed = 0; if (!done || performance.now() < sway) rideAll(); done = false; if (touch) yieldTo(); riding = performance.now() < until || solid < 1 ? requestAnimationFrame(coast) : 0; if (!riding) pace(false); };
   /* Touch devices scroll on their own thread and show our copy a little late. So it is placed where the page will be by then, one and a half frames on, or <html data-lg-ahead="ms">.
      Speed is the straight line through the last five frames, plus how much it is changing (finger, fling running out). Our clock jitters by milliseconds while frames do not, so steps
      are rounded to whole frames. Never past either end of the page unless already beyond it */
@@ -368,20 +404,26 @@
   /* We can only redraw 60 times a second, Safari scrolls up to 120 times. In between, a scroll timeline moves the refracted picture with the page on the compositor; every frame of
      ours puts it back in place. The picture is taller than the glass by PAD on both sides, so its edge never shows. <html data-lg-glide="0 to 1">: how much of the way it moves along, 0 = off */
   const GLIDE = touch && 'ScrollTimeline' in window ? clamp(parseFloat(root.dataset.lgGlide || .6) || 0, 0, 1) : 0, PAD = GLIDE ? 24 : 0;
-  function glide(st) {
-    const max = Math.max(0, root.scrollHeight - innerHeight), y = clamp(scrollY + lead, 0, max) * GLIDE, s = st.lens.style;
+  function glide(st, max = Math.max(0, root.scrollHeight - innerHeight), at = scrollY) {
+    const y = clamp(at + lead, 0, max) * GLIDE, s = st.lens.style;
     if (st.glideMax !== max) { st.glide?.cancel(); st.glideMax = max; st.glide = max ? st.lens.animate({ transform: ['translateY(0px)', `translateY(${-max * GLIDE}px)`] }, { timeline: new ScrollTimeline({ source: root, axis: 'block' }), fill: 'both' }) : null; }
     s.top = y - PAD + 'px'; s.bottom = -y - PAD + 'px';
   }
+  if (refracts) {
+    let rest = 0; const ease = () => { const w = scrolled + 250 - performance.now(); rest = w > 0 ? setTimeout(ease, w) : 0; if (!rest) pace(false); };
+    addEventListener('scroll', () => { scrolled = performance.now(); pace(true); rest ||= setTimeout(ease, 250); }, { passive: true, capture: true });
+  }
   if (mirrors) {
-    addEventListener('scroll', e => { if (touch && e.target === document) foresee(); scrolled = performance.now(); until = scrolled + 250; pace(true); rideAll(); riding ||= requestAnimationFrame(coast); }, { passive: true, capture: true });
-    addEventListener('transitionrun', e => { if (e.target.closest && !e.target.closest('[data-lg-mirror]')) { until = performance.now() + 700; riding ||= requestAnimationFrame(coast); } }, true);
+    addEventListener('scroll', e => { if (touch && e.target === document) foresee(); scrolled = performance.now(); until = scrolled + 250; pace(true); rideAll(); done = true; riding ||= requestAnimationFrame(coast); }, { passive: true, capture: true });
+    addEventListener('transitionrun', e => { if (e.target.closest && !e.target.closest('[data-lg-mirror]')) { until = sway = performance.now() + 700; riding ||= requestAnimationFrame(coast); } }, true);
     addEventListener('resize', rideAll);
   }
   /* Safari 26 malt ein schwarzes Kaestchen, wenn ein Filter ganz ausserhalb des Bilds liegt (WebKit-Fehler 314999): dort haengt er darum nie */
   const glimpse = mirrors && new IntersectionObserver(es => es.forEach(e => { const st = state.get(e.target); if (st) { st.seen = e.isIntersecting; dress(st); } }));
   /* In Firefox sieht der backdrop-filter das Abbild unter sich nicht: Unschaerfe und Faerbung kommen dort gleich mit in den Filter */
-  const dress = st => { if (!st.lens || !st.mirror) return; const url = brisk && st.prints && st.quick || st.url; st.lens.style.filter = !st.seen || !url ? '' : gecko ? `blur(var(--lg-blur)) ${url} saturate(var(--lg-sat)) brightness(var(--lg-bright))` : url; };
+  const dress = (st, node) => {
+    if (refracts) { node.style.setProperty('--lg-ref', brisk && st.quick || st.url); return; }
+    if (!st.lens || !st.mirror) return; const url = brisk && st.prints && st.quick || st.url; st.lens.style.filter = !st.seen || !url ? '' : gecko ? `blur(var(--lg-blur)) ${url} saturate(var(--lg-sat)) brightness(var(--lg-bright))` : url; };
   function reflect(node, w, h, st) {
     const drop = () => { if (st.mirror) { st.mirror.remove(); glimpse.unobserve(node); } st.mirror = st.src = st.copy = st.prints = st.glideMax = null; return false; };
     if (!mirrors || !awake || calm.matches || bold.matches || w * h > MAXAREA || node.matches('.lg-knob, .lg-seg, [data-lg-blob]') || node.parentElement.closest('.lg')) return drop();
@@ -391,7 +433,7 @@
     const stage = () => { if (!st.mirror) { st.url = ''; st.mirror = add(node, 'lg-mirror'); glimpse.observe(node); st.mirror.inert = true; st.lens = add(st.mirror, ''); st.lens.style.cssText = 'position:absolute;inset:0'; st.lens.attachShadow({ mode: 'open' }); } };   // aussen Form, innen Filter: erst brechen, dann beschneiden
     if (page) {
       if (!st.prints) { stage(); st.prints = new Map(); st.fixed = floats(node, /fixed/); st.pane = pane(); st.lens.shadowRoot.replaceChildren(st.pane); }
-      ride(node, st); if (GLIDE) glide(st); return true;
+      ride(node, st).forEach(f => f()); if (GLIDE) glide(st); return true;
     }
     if (!menu && floats(node)) return drop();                       // ohne Seitenabbild liefe die Kopie beim Scrollen dem Grund hinterher
     const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - w / 2, y = b.y + b.height / 2 - h / 2;      // Mitte: stimmt auch, waehrend der Knopf gedrueckt waechst
@@ -437,14 +479,16 @@
       const old = st.ef, f = st.ef = makeFilter([{ map }], o.disp * clamp(devicePixelRatio - 1, 0, 1), null, node.dataset.tone === 'dark' ? '#5b5f69' : '#f1f1f4');
       map.ready.then(() => { if (st.ef === f) st.echo.style.filter = `url(#${f.id})`; setTimeout(() => old?.remove(), 80); });
     }
-    if (refracts || copied) wear(node, st, makeFilter([{ map }], fringe, hue && !copied && ink(hue)), map.ready);
+    if (!(refracts || copied)) return;
+    const dyed = hue && !copied && ink(hue), light = st.prints || refracts && o.disp <= .1 && !node.matches('.lg-menu, .lg-knob');   // a second, light filter for as long as the page is moving
+    wear(node, st, makeFilter([{ map }], fringe, dyed), map.ready, light ? makeFilter([{ map }], 0, dyed, null, true) : null);
   }
   /* Filter anlegen, sobald seine Karten dekodiert sind; der alte bleibt bis dahin */
-  function wear(node, st, f, ready) {
+  function wear(node, st, f, ready, lite = null) {
     const old = st.f, prev = st.lite, turn = st.turn = (st.turn || 0) + 1;
-    const lite = st.lite = st.prints ? makeFilter([{ map: st.map }], 0, null, null, true) : null; st.f = f; if (st.power !== undefined) f.lgPower(st.power);
+    st.lite = lite; st.f = f; if (st.power !== undefined) f.lgPower(st.power);
     return ready.then(() => new Promise(done => requestAnimationFrame(() => {
-      if (turn === st.turn) { if (st.mirror) { st.url = `url(#${f.id})`; st.quick = lite && `url(#${lite.id})`; dress(st); } else if (refracts) node.style.setProperty('--lg-ref', `url(#${f.id})`); node.toggleAttribute('data-lg-hue', node.dataset.lg === 'tint' && !st.mirror); }
+      if (turn === st.turn) { if (st.mirror || refracts) { st.url = `url(#${f.id})`; st.quick = lite && `url(#${lite.id})`; dress(st, node); } node.toggleAttribute('data-lg-hue', node.dataset.lg === 'tint' && !st.mirror); }
       setTimeout(() => { old?.remove(); prev?.remove(); }, 80); done();
     })));
   }
@@ -466,11 +510,12 @@
         over = bg.replace(/dark|light/, '').trim();
       }
       if (n.dataset.tone !== t) { n.dataset.tone = t; if (state.get(n)?.echo) draw(n); }
-      if (over) n.dataset.lgOver = over; else delete n.dataset.lgOver;
+      if (n.dataset.lgOver !== (over || undefined)) { if (over) n.dataset.lgOver = over; else delete n.dataset.lgOver; }
     }
   }
-  let queued = 0;
-  const soon = () => { queued ||= requestAnimationFrame(() => { queued = 0; tone(); }); };
+  let queued = 0, toned = 0, late = 0;
+  const soon = () => { queued ||= requestAnimationFrame(() => { queued = 0; toned = performance.now(); tone(); }); };
+  const lazily = () => { const w = toned + 80 - performance.now(); if (w <= 0) soon(); else late ||= setTimeout(() => { late = 0; soon(); }, w); };   // while scrolling, twelve times a second is plenty
 
   const ro = new ResizeObserver(es => { for (const e of es) draw(e.target); soon(); });
   const add = (parent, cls, kind) => { const s = document.createElement('span'); s.className = cls; if (kind) s.dataset.lg = kind; s.setAttribute('aria-hidden', 'true'); parent.append(s); return s; };
@@ -702,7 +747,7 @@
     const up = () => { setTimeout(() => delete n.dataset.pressed, Math.max(0, 110 - performance.now() + t)); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
   };
-  addEventListener('pointerdown', press); addEventListener('scroll', soon, { passive: true, capture: true }); addEventListener('resize', soon);
+  addEventListener('pointerdown', press); addEventListener('scroll', lazily, { passive: true, capture: true }); addEventListener('resize', soon);
   night.addEventListener('change', () => { tone(true); all.forEach(draw); });
   const anew = () => all.forEach(n => { const s = state.get(n); if (s) s.key = ''; draw(n); });
   calm.addEventListener('change', anew); bold.addEventListener('change', anew);
