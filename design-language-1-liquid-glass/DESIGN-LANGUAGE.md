@@ -306,7 +306,7 @@ Keyboard focus: 3 px accent ring outside the edge. Hit area ≥ 44 px. Copies in
 <link rel="stylesheet" href="liquid-glass.css">
 <script src="liquid-glass.js" defer></script>
 
-<section data-lg-bg="dark busy" data-lg-mirror> … content … </section>   <!-- what lies underneath; mirror: refract in Safari too -->
+<section data-lg-bg="dark busy" data-lg-mirror> … content … </section>   <!-- what lies underneath; mirror: refract in Safari and Firefox too; ="page": also under fixed bars -->
 
 <button class="lg">Regular</button>
 <button class="lg" data-lg="tint" style="--lg-tint:#b02bd0">Main action</button>
@@ -326,11 +326,13 @@ Keyboard focus: 3 px accent ring outside the edge. Hit area ≥ 44 px. Copies in
 | `data-lg` | `regular` (default), `clear`, `tint`, `lens` |
 | `data-lg-tone` | force `light` / `dark`; otherwise automatic. On a menu: its own tone instead of that of its button |
 | `data-lg-bg` (area) | `light` / `dark`, plus `busy` (text, patterns) or `plain` |
-| `data-lg-mirror` (area) | Safari 26.4+: glass above this area truly refracts it (see below). `<html data-lg-mirrors="off">` switches it off, `on` forces it |
+| `data-lg-mirror` (area) | Safari 26.4+ and Firefox: glass above this area truly refracts it (see below). With the value `page`, glass that stays put while scrolling (`fixed`, `sticky`) does too. Set it on a wrapper around the entire content or on each section; the bar itself is best placed outside. `<html data-lg-mirrors="off">` switches it off, `on` forces it |
 | `data-lg-dim` | dim Clear: 35% without a value, `soft` 15% |
 | `--lg-strength` | strength of the refraction, 0 to 2, default 1. When changed on `:root`, everything follows immediately; when changed on a single element, call `LiquidGlass.refresh(el)` afterwards |
 | `data-lg-optics` | JSON, overrides `bevel` (px), `zoom` (< 1 shrinks), `fold`, `edge`, `swell`, `side`, `disp` |
-| `<html data-lg-warps="off">` | do not refract symbols in the lens in WebKit; they then lie above it |
+| `<html data-lg-warps="off">` | do not refract symbols in the lens in WebKit and Firefox; they then lie above it |
+| `<html data-lg-glide="0.6">` | touch devices with Safari: how far the refracted picture in fixed bars moves along with the page between two frames, 0 (off) to 1. Read on load |
+| `<html data-lg-ahead="25">` | same place: lead of the copy in ms. One and a half frames if not given |
 | `--lg-active` | color of the selection, can be overridden per tone |
 | `data-lg-blob` + `data-lg-k` | merged shape: `[[x,y,w,h,r],…]` in px, the element needs a fixed size |
 | `lg-off` | hidden state (sheet, dialog); removing the class makes the glass appear |
@@ -350,7 +352,7 @@ Size and radius are observed; the map is rebuilt and only swapped in once it has
 1. Never set `opacity`, `filter`, `mask`, `clip-path`, `mix-blend-mode` or `will-change` for them on `.lg` or an ancestor: the glass can then no longer see the page behind it. Use `lg-off` for fading in.
 2. `.lg` is `position: relative`. For fixed bars use a wrapper with `position: fixed` (or set the position through an inline style or a more specific rule).
 3. No `overflow: hidden` on `.lg-tabs`, the lens protrudes.
-4. About 10 simultaneously visible glasses as the upper limit **[E]**, and avoid surfaces wider than 600 px: each refraction costs four passes, the dragged bar lens six.
+4. About 10 simultaneously visible glasses as the upper limit **[E]**, and avoid surfaces wider than 600 px: each refraction costs four passes, the dragged bar lens six. In Chromium, glass with a fine color fringe (`disp` up to .1) refracts with one sample instead of four while the page scrolls: no color fringes, but smoother. The full picture is back 250 ms after scrolling. Menus and dragged thumbs are exempt.
 5. Closed menus are `display: none` and never count toward the layout, wherever they are in the document.
 6. Menus with fixed content are prepared on load; newly filled ones compute their map when first opened (a few hundredths of a second).
 
@@ -359,19 +361,25 @@ Size and radius are observed; the map is rebuilt and only swapped in once it has
 | | Buttons, plates | Bars, search, menu | Dragged lens |
 |---|---|---|---|
 | Chrome, Edge (desktop, Android) | true refraction | true refraction | symbols and background refracted |
-| Safari 26.4+ and all iOS browsers from then on | true refraction of a mirror copy if the area carries `data-lg-mirror` | menu: true refraction of the mirror copy once it has settled; bars and search: fallback | symbols and track refracted; band at the top and bottom only via `data-lg-mirror` |
+| Safari 26.4+, all iOS browsers from then on, Firefox | true refraction of a mirror copy if the area carries `data-lg-mirror` | menu: true refraction of the mirror copy once it has settled; bars and search with `data-lg-mirror="page"`, otherwise fallback | symbols and track refracted; band at the top and bottom only via `data-lg-mirror` |
 | Older Safari | fallback | fallback | symbols and track refracted if the browser test succeeds; otherwise symbols above the lens |
-| Firefox | fallback | fallback | symbols above the lens |
 
 Fallback (`html[data-lg-refracts=false]`) = blur, saturation, specular edge, shadow. It looks good, but it is **not** lensing. Call it what it is, do not hide it.
 
-WebKit does not support `url()` in `backdrop-filter`, but it does in the ordinary `filter` on an element's own content. So there the script refracts copies:
+WebKit and Firefox do not support `url()` in `backdrop-filter`, but they do in the ordinary `filter` on an element's own content. So there the script refracts copies:
 - **Lens:** a copy of the symbols or the track inside the lens, with the original cut out (the same in Chromium). The script checks once with a test image whether the filter works. The overhanging rim additionally shows a mirror copy of the page.
-- **Mirror copy:** a copy of the marked area inside the glass, aligned exactly, passed through the same map. Applies to buttons and plates that lie entirely on the area and scroll with it. An open menu only gets its mirror copy at the end of the motion, otherwise it would stutter; from a fixed bar only while the page is at the top (after that, the scroll edge lies in between), and never from a dialog. Not for fixed bars (the copy would visibly lag behind while scrolling), merged shapes, glass within glass, or glass over 100,000 px².
-- The copy sits in the shadow DOM: no duplicate text or ids. Other glass, input fields, video and canvas stay empty in it. Text, images, class, style and size of the area are observed; animations and inner scroll positions are not. At most 400 elements per area.
-- **Detection** of mirror support: WebKit with `display: grid-lanes`. From 26.4, Safari closes the gaps in `feDisplacementMap` **[W1]**. Filters outside the screen can leave black boxes there **[W2]**, so the script only attaches them to visible glass.
+- **Mirror copy:** a copy of the marked area inside the glass, aligned exactly, passed through the same map. Applies to buttons and plates that lie entirely on the area and scroll with it. An open menu only gets its mirror copy at the end of the motion, otherwise it would stutter; from a fixed bar without `page` only while the page is at the top (after that, the scroll edge lies in between), and never from a dialog. Not for merged shapes, glass within glass, or glass over 100,000 px².
+- **Fixed bars** refract all areas with `data-lg-mirror="page"` that currently lie beneath them. While scrolling only the copy moves, nothing is rebaked. Other glass on the page, such as tinted buttons, is visible in this copy. The copy does not know about a blur or gradient edge between content and bar: leave out `page` there.
+- **Fixed bars in motion.** Safari on iPhone and iPad scrolls independently of the script, so the picture in the glass would otherwise arrive too late. Therefore:
+  - As long as the page is moving, one sample refracts instead of four. The anti-aliased version returns 250 ms after scrolling.
+  - The copy lies where the page will be one and a half frames later. Speed and change of speed come from the last five frames.
+  - Between two frames of the script, Safari itself moves the refracted picture along, 60% of the way. More makes it stick closer to the page but lets the refraction wobble inside the button. The picture extends 24 px beyond the glass at the top and bottom, so a strip without refraction never shows.
+  - Above 3 px/ms the copy disappears within two frames, leaving the plain, clear glass. Below 2 px/ms it returns softly.
+  - When pulling past the end of the page, the picture moves along. Next to the area the real background shows through.
+- The copy sits in the shadow DOM: no duplicate text or ids. For buttons and menus, other glass in it stays empty; input fields, video and canvas always stay empty. Text, images, class, style and size of the area are observed, as is the end of transitions; running animations and inner scroll positions are not. Expensive copies are only renewed after scrolling. At most 400 elements per area, 1500 with `page`; if a wrapper is larger, the `page` areas inside it apply.
+- **Detection** of mirror support: Firefox, and WebKit with `display: grid-lanes`. From 26.4, Safari closes the gaps in `feDisplacementMap` **[W1]**. Filters outside the screen can leave black boxes there **[W2]**, so the script only attaches them to visible glass.
 - **Cost:** with software rendering, dragging the bar lens takes about one and a half times as long per frame as a lens without refracted symbols.
-- **Tested** in WebKitGTK 2.52 at a pixel density of 3 and in Chromium. **Not** tested on a real iPhone: appearance, smoothness, and detection in the individual Safari versions. Picture: `../comparison/refraction-vs-reference.jpg`.
+- **Tested** in WebKitGTK 2.52, Firefox 162 and Chromium, bars also while scrolling (without the lead, the copy deviates by less than 0.3 px in every frame). Judged by hand and accepted on an iPhone with iOS 27.2: refraction, scrolling, rubber-banding; measured at a constant 60 frames per second. On the test page with an RTX 4060 (a single run without a visible window), v2 reaches 177 frames per second instead of 148 on a 180 Hz display. On a Raspberry Pi 4 the glass still stutters (10 instead of 8 on the test page); there is deliberately no automatic switch to plain glass. **Not** tested: iPad, and detection in the individual Safari versions.
 
 ---
 
