@@ -317,14 +317,7 @@
   const above = t => { if (t?.closest && !t.closest('.lg, .lg-slider, .lg-switch')) for (let z = t.closest('[data-lg-mirror]'); z; z = z.parentElement?.closest('[data-lg-mirror]')) outdated(z); };
   const srcSize = !refracts && new ResizeObserver(es => es.forEach(({ target: t }) => { const p = plates.get(t); if (p && p.lgSize !== t.offsetWidth + 'x' + t.offsetHeight) outdated(t); }));
   const srcEdit = !refracts && new MutationObserver(es => { for (const t of new Set(es.map(e => e.target.nodeType === 1 ? e.target : e.target.parentElement))) above(t); });
-  /* Hovering a link ends in a transition too. What is back to the look the copy already has needs no new copy, and a colour under the pointer can wait until it has gone back */
-  let bakes = 0; const looks = new WeakMap(), look = e => getComputedStyle(e.target, e.pseudoElement || null).getPropertyValue(e.propertyName);
-  const start = e => { try { const k = document.getAnimations().find(a => a.transitionProperty === e.propertyName && a.effect.target === e.target && (a.effect.pseudoElement || '') === e.pseudoElement).effect.getKeyframes()[0]; return k[e.propertyName.replace(/-(.)/g, (_, c) => c.toUpperCase())]; } catch { return look(e); } };   // the event comes a moment into the change: the first keyframe is the value before it
-  if (mirrors) addEventListener('transitionrun', e => {
-    if (!e.target.closest?.('[data-lg-mirror]')) return; let m = looks.get(e.target); if (m?.bakes !== bakes) looks.set(e.target, m = { bakes }); m[e.pseudoElement + e.propertyName] ??= start(e);
-  }, true);
-  const settled = e => { const m = looks.get(e.target), v = m?.bakes === bakes && m[e.pseudoElement + e.propertyName]; return v && (v === look(e) || /color|shadow|fill|stroke/.test(e.propertyName) && e.target.matches(':hover')); };
-  if (!refracts) for (const t of ['transitionend', 'animationend']) addEventListener(t, e => { if (t === 'animationend' || !settled(e)) above(e.target); }, true);   // eingeblendeter Inhalt: das Abbild soll den Endstand zeigen
+  if (!refracts) for (const t of ['transitionend', 'animationend']) addEventListener(t, e => above(e.target), true);   // eingeblendeter Inhalt: das Abbild soll den Endstand zeigen
   let awake = false;   // erst nach dem Laden und je Bild ein Glas: der Seitenaufbau wartet nie darauf
   const wake = async () => { awake = true; for (const n of [...all]) if (n.closest('[data-lg-mirror]') || floats(n)) { draw(n); await new Promise(r => setTimeout(r, 16)); }
     if ([...all].some(n => state.get(n)?.prints)) { for (const z of pages()) if (!z.parentElement.closest('[data-lg-mirror=page]')) { plateOf(z); await new Promise(r => setTimeout(r, 16)); } rideAll(true); }   // every area ready before the first scroll
@@ -334,7 +327,7 @@
   if (!refracts) { document.fonts?.addEventListener('loadingdone', rebake); night.addEventListener('change', rebake); }
   function plateOf(src) {
     if (!plates.has(src)) { srcSize.observe(src); srcEdit.observe(src, { subtree: true, childList: true, characterData: true, attributeFilter: ['class', 'style', 'src', 'hidden'] }); }
-    if (plates.get(src) == null) { const t = performance.now(); bakes++; plates.set(src, src.querySelectorAll('*').length > (src.dataset.lgMirror === 'page' ? MAXPAGE : MAXNODES) ? 0 : bake(src)); cost.set(src, performance.now() - t); }
+    if (plates.get(src) == null) { const t = performance.now(); plates.set(src, src.querySelectorAll('*').length > (src.dataset.lgMirror === 'page' ? MAXPAGE : MAXNODES) ? 0 : bake(src)); cost.set(src, performance.now() - t); }
     return plates.get(src);
   }
   /* Eigene Kopie fuer ein Glas. bare: anderes Glas bleibt darin leer, sonst saehe ein Knopf sich selbst */
@@ -352,28 +345,22 @@
     const off = probe.getBoundingClientRect().top - root.getBoundingClientRect().top - y; return clamp(off, Math.min(0, -over), Math.max(0, -over));
   };
   /* Kopien unter schwebendem Glas nachfuehren: nur left/top, nichts wird neu gebacken. Neben der Flaeche (Ueberscrollen) bleibt die Kopie stehen und der echte Grund scheint durch */
-  function ride(node, st, all, areas = pages().map(z => [z, z.getBoundingClientRect()])) {
-    const put = [];
+  function ride(node, st, all) {
     const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - node.offsetWidth / 2, y = b.y + b.height / 2 - node.offsetHeight / 2 + lead - (st.fixed ? slip : 0) - PAD, on = [];
-    for (const [z, a] of areas) {
-      if (!all && (a.bottom < b.top - 200 || a.top > b.bottom + 200) || a.right < b.left || a.left > b.right || on.some(o => o.contains(z))) continue;
+    for (const z of pages()) {
+      const a = z.getBoundingClientRect(); if (!all && (a.bottom < b.top - 200 || a.top > b.bottom + 200) || a.right < b.left || a.left > b.right || on.some(o => o.contains(z))) continue;
       const plate = plateOf(z); if (!plate) { st.prints.get(z)?.remove(); st.prints.delete(z); continue; }                  // zu gross: dann eben die Flaechen darin
       on.push(z); let c = st.prints.get(z);
       if (c?.plate !== plate) { const n = printOf(plate); n.plate = plate; c ? c.replaceWith(n) : st.pane.append(n); st.prints.set(z, c = n); }
-      const l = (a.x - x).toFixed(2) + 'px', t = (a.y - y).toFixed(2) + 'px'; if (c.lgAt !== l + t) { c.lgAt = l + t; put.push(() => { c.style.left = l; c.style.top = t; }); }
+      const l = (a.x - x).toFixed(2) + 'px', t = (a.y - y).toFixed(2) + 'px'; if (c.lgAt !== l + t) { c.lgAt = l + t; c.style.left = l; c.style.top = t; }
     }
     for (const [z, c] of st.prints) if (!on.includes(z)) {   // out of reach: park the copy, cloning it again in the middle of a scroll would stutter
-      if (!z.isConnected || on.some(o => o.contains(z))) { c.remove(); st.prints.delete(z); } else if (c.lgAt) { c.lgAt = ''; put.push(() => { c.style.top = '-99999px'; }); }
+      if (!z.isConnected || on.some(o => o.contains(z))) { c.remove(); st.prints.delete(z); } else if (c.lgAt) { c.lgAt = ''; c.style.top = '-99999px'; }
     }
-    return put;
   }
   /* Im Scroll-Ereignis selbst (gleiches Bild) und noch kurz danach, falls die Leiste sich selbst bewegt */
-  let riding = 0, until = 0, brisk = false, slip = 0, done = false, sway = 0;   // done: this frame's scroll event has already placed the copies; sway: until when a bar may be moving by itself
-  const rideAll = every => {                                       // first read everything, then write: one layout per frame however many bars there are
-    const on = []; for (const n of all) { const st = state.get(n); if (st?.prints && n.isConnected) on.push([n, st]); } if (!on.length) return;
-    slip = bounce(); const areas = pages().map(z => [z, z.getBoundingClientRect()]), max = Math.max(0, root.scrollHeight - innerHeight), at = scrollY, put = on.map(([n, st]) => ride(n, st, every === true, areas));
-    put.forEach(w => w.forEach(f => f())); if (GLIDE) on.forEach(([, st]) => glide(st, max, at));
-  };
+  let riding = 0, until = 0, brisk = false, slip = 0;
+  const rideAll = every => { slip = bounce(); for (const n of all) { const st = state.get(n); if (st?.prints && n.isConnected) { ride(n, st, every === true); if (GLIDE) glide(st); } } };
   const pace = on => { if (brisk !== on) { brisk = on; all.forEach(n => { const st = state.get(n); if (st?.prints || refracts && st?.quick) dress(st, n); }); } };
   /* No prediction holds in a hard fling. Above 3 px/ms the copy goes within two frames and leaves the plain, clear glass, which the browser keeps in step by itself.
      It returns softly below 2. Two thresholds, so it never flickers in between */
@@ -383,7 +370,7 @@
     const x = clamp(plain ? 0 : 1, solid - .5, solid + .15); if (x === solid) return; solid = x;
     for (const n of all) { const st = state.get(n); if (st?.prints) st.mirror.style.opacity = x < 1 ? x.toFixed(3) : ''; }
   };
-  const coast = () => { if (performance.now() - scrolled > 50) lead = speed = 0; if (!done || performance.now() < sway) rideAll(); done = false; if (touch) yieldTo(); riding = performance.now() < until || solid < 1 ? requestAnimationFrame(coast) : 0; if (!riding) pace(false); };
+  const coast = () => { if (performance.now() - scrolled > 50) lead = speed = 0; rideAll(); if (touch) yieldTo(); riding = performance.now() < until || solid < 1 ? requestAnimationFrame(coast) : 0; if (!riding) pace(false); };
   /* Touch devices scroll on their own thread and show our copy a little late. So it is placed where the page will be by then, one and a half frames on, or <html data-lg-ahead="ms">.
      Speed is the straight line through the last five frames, plus how much it is changing (finger, fling running out). Our clock jitters by milliseconds while frames do not, so steps
      are rounded to whole frames. Never past either end of the page unless already beyond it */
@@ -404,8 +391,8 @@
   /* We can only redraw 60 times a second, Safari scrolls up to 120 times. In between, a scroll timeline moves the refracted picture with the page on the compositor; every frame of
      ours puts it back in place. The picture is taller than the glass by PAD on both sides, so its edge never shows. <html data-lg-glide="0 to 1">: how much of the way it moves along, 0 = off */
   const GLIDE = touch && 'ScrollTimeline' in window ? clamp(parseFloat(root.dataset.lgGlide || .6) || 0, 0, 1) : 0, PAD = GLIDE ? 24 : 0;
-  function glide(st, max = Math.max(0, root.scrollHeight - innerHeight), at = scrollY) {
-    const y = clamp(at + lead, 0, max) * GLIDE, s = st.lens.style;
+  function glide(st) {
+    const max = Math.max(0, root.scrollHeight - innerHeight), y = clamp(scrollY + lead, 0, max) * GLIDE, s = st.lens.style;
     if (st.glideMax !== max) { st.glide?.cancel(); st.glideMax = max; st.glide = max ? st.lens.animate({ transform: ['translateY(0px)', `translateY(${-max * GLIDE}px)`] }, { timeline: new ScrollTimeline({ source: root, axis: 'block' }), fill: 'both' }) : null; }
     s.top = y - PAD + 'px'; s.bottom = -y - PAD + 'px';
   }
@@ -414,8 +401,8 @@
     addEventListener('scroll', () => { scrolled = performance.now(); pace(true); rest ||= setTimeout(ease, 250); }, { passive: true, capture: true });
   }
   if (mirrors) {
-    addEventListener('scroll', e => { if (touch && e.target === document) foresee(); scrolled = performance.now(); until = scrolled + 250; pace(true); rideAll(); done = true; riding ||= requestAnimationFrame(coast); }, { passive: true, capture: true });
-    addEventListener('transitionrun', e => { if (e.target.closest && !e.target.closest('[data-lg-mirror]')) { until = sway = performance.now() + 700; riding ||= requestAnimationFrame(coast); } }, true);
+    addEventListener('scroll', e => { if (touch && e.target === document) foresee(); scrolled = performance.now(); until = scrolled + 250; pace(true); rideAll(); riding ||= requestAnimationFrame(coast); }, { passive: true, capture: true });
+    addEventListener('transitionrun', e => { if (e.target.closest && !e.target.closest('[data-lg-mirror]')) { until = performance.now() + 700; riding ||= requestAnimationFrame(coast); } }, true);
     addEventListener('resize', rideAll);
   }
   /* Safari 26 malt ein schwarzes Kaestchen, wenn ein Filter ganz ausserhalb des Bilds liegt (WebKit-Fehler 314999): dort haengt er darum nie */
@@ -433,7 +420,7 @@
     const stage = () => { if (!st.mirror) { st.url = ''; st.mirror = add(node, 'lg-mirror'); glimpse.observe(node); st.mirror.inert = true; st.lens = add(st.mirror, ''); st.lens.style.cssText = 'position:absolute;inset:0'; st.lens.attachShadow({ mode: 'open' }); } };   // aussen Form, innen Filter: erst brechen, dann beschneiden
     if (page) {
       if (!st.prints) { stage(); st.prints = new Map(); st.fixed = floats(node, /fixed/); st.pane = pane(); st.lens.shadowRoot.replaceChildren(st.pane); }
-      ride(node, st).forEach(f => f()); if (GLIDE) glide(st); return true;
+      ride(node, st); if (GLIDE) glide(st); return true;
     }
     if (!menu && floats(node)) return drop();                       // ohne Seitenabbild liefe die Kopie beim Scrollen dem Grund hinterher
     const b = node.getBoundingClientRect(), x = b.x + b.width / 2 - w / 2, y = b.y + b.height / 2 - h / 2;      // Mitte: stimmt auch, waehrend der Knopf gedrueckt waechst
@@ -747,7 +734,7 @@
     const up = () => { setTimeout(() => delete n.dataset.pressed, Math.max(0, 110 - performance.now() + t)); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
     addEventListener('pointerup', up); addEventListener('pointercancel', up);
   };
-  addEventListener('pointerdown', press); addEventListener('scroll', lazily, { passive: true, capture: true }); addEventListener('resize', soon);
+  addEventListener('pointerdown', press); addEventListener('scroll', refracts ? lazily : soon, { passive: true, capture: true }); addEventListener('resize', soon);
   night.addEventListener('change', () => { tone(true); all.forEach(draw); });
   const anew = () => all.forEach(n => { const s = state.get(n); if (s) s.key = ''; draw(n); });
   calm.addEventListener('change', anew); bold.addEventListener('change', anew);
