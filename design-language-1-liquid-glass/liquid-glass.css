@@ -224,9 +224,6 @@ button.lg, a.lg, .lg-btn {
 /* Abbild des Grunds (Safari ab 26.4 und Firefox, Glas ueber [data-lg-mirror]): liegt unter Fuellung und backdrop-filter; seinen filter: url() setzt das Script */
 .lg > .lg-mirror { all: initial; position: absolute; inset: 0; z-index: -2; overflow: hidden; border-radius: inherit; pointer-events: none; user-select: none; -webkit-user-select: none; }
 
-/* Sehr langsames Geraet (Chromium, setzt liquid-glass.js): Glas ohne Brechung, Stufe 2 auch ohne backdrop-filter. Menue und gezogener Griff bleiben */
-[data-lg-plain="2"] .lg:not(.lg-menu, .lg-knob[data-live])::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
-
 /* ---- Bedienungshilfen ---- */
 @media (prefers-reduced-transparency: reduce) {
   .lg:not(.lg-knob) { --lg-ref: !important; --lg-blur: 24px; --lg-fill: rgb(246 246 248 / .94); }

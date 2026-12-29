@@ -396,37 +396,6 @@
     if (st.glideMax !== max) { st.glide?.cancel(); st.glideMax = max; st.glide = max ? st.lens.animate({ transform: ['translateY(0px)', `translateY(${-max * GLIDE}px)`] }, { timeline: new ScrollTimeline({ source: root, axis: 'block' }), fill: 'both' }) : null; }
     s.top = y - PAD + 'px'; s.bottom = -y - PAD + 'px';
   }
-  /* Too slow for refraction? Only where the browser refracts by itself (Chrome, Edge). While the page scrolls the time per frame is taken, at rest the pace of the screen (a battery saver
-     slows both, that is no reason). Twice clearly too slow: plain glass without refraction; still too slow: no backdrop-filter either; if not even that helps it was not the glass, and it comes back.
-     <html data-lg-refraction="on"> never gives way, "plain" and "flat" fix the simple stages */
-  const STAGE = { on: 0, plain: 1, flat: 2 }, wish = STAGE[root.dataset.lgRefraction], memo = v => { try { return v === undefined ? sessionStorage.lgPlain : sessionStorage.lgPlain = v; } catch { } };
-  let level = refracts ? wish ?? (+memo() || 0) : 0;
-  const eased = node => level > 0 && !node.matches('.lg-menu, .lg-knob');
-  const stage = n => { level = n; if (n) root.dataset.lgPlain = n; else delete root.dataset.lgPlain; all.forEach(d => { const st = state.get(d); if (st) st.key = ''; draw(d); }); };
-  if (level) root.dataset.lgPlain = level;
-  if (refracts && wish === undefined && memo() !== '0') {
-    const mid = a => a.sort((x, y) => x - y)[a.length >> 1]; let times = [], last = 0, moved = false, before = false, on = 0, strikes = 0, fine = 0, first = 0, next = null, end = false;
-    const verdict = (slow, beat) => {                              // slow: usual time per frame while scrolling, beat: at rest
-      const bad = slow > 28 && slow > beat * 1.6;
-      if (!bad) { strikes = 0; if (++fine > 5) end = true; return; } fine = 0;
-      if (level === 2) { end = true; if (first && slow > first * .8) { next = 0; memo('0'); } return; }
-      if (!level && ++strikes < 2) return; first ||= level ? 0 : slow; next = level + 1; memo(next);
-    };
-    const rest = async () => {
-      const run = times; times = []; if (run.reduce((a, b) => a + b, 0) < 600) return;
-      const idle = []; let l = 0; while (idle.length < 14) { const n = await new Promise(requestAnimationFrame); if (moved || document.hidden) return; if (l) idle.push(n - l); l = n; }
-      verdict(mid(run), mid(idle));
-    };
-    const clock = now => {
-      if (moved && before && last) times.push(now - last); before = moved; moved = false; last = now;
-      if (performance.now() - scrolled < 400) on = requestAnimationFrame(clock); else { on = last = 0; before = false; rest(); }
-    };
-    addEventListener('scroll', () => {
-      if (end && next === null || performance.now() < 3000) return; moved = true;
-      if (next !== null) { const n = next; next = null; stage(n); times = []; }   // the look changes while the page is moving, not under the reader's eyes
-      on ||= requestAnimationFrame(clock);
-    }, { passive: true, capture: true });
-  }
   if (refracts) {
     let rest = 0; const ease = () => { const w = scrolled + 250 - performance.now(); rest = w > 0 ? setTimeout(ease, w) : 0; if (!rest) pace(false); };
     addEventListener('scroll', () => { scrolled = performance.now(); pace(true); rest ||= setTimeout(ease, 250); }, { passive: true, capture: true });
@@ -440,7 +409,7 @@
   const glimpse = mirrors && new IntersectionObserver(es => es.forEach(e => { const st = state.get(e.target); if (st) { st.seen = e.isIntersecting; dress(st); } }));
   /* In Firefox sieht der backdrop-filter das Abbild unter sich nicht: Unschaerfe und Faerbung kommen dort gleich mit in den Filter */
   const dress = (st, node) => {
-    if (refracts) { node.style.setProperty('--lg-ref', eased(node) ? '' : brisk && st.quick || st.url); return; }
+    if (refracts) { node.style.setProperty('--lg-ref', brisk && st.quick || st.url); return; }
     if (!st.lens || !st.mirror) return; const url = brisk && st.prints && st.quick || st.url; st.lens.style.filter = !st.seen || !url ? '' : gecko ? `blur(var(--lg-blur)) ${url} saturate(var(--lg-sat)) brightness(var(--lg-bright))` : url; };
   function reflect(node, w, h, st) {
     const drop = () => { if (st.mirror) { st.mirror.remove(); glimpse.unobserve(node); } st.mirror = st.src = st.copy = st.prints = st.glideMax = null; return false; };
@@ -486,7 +455,7 @@
       node.style.setProperty('--lg-mask', `url(${im.mask})`); node.style.setProperty('--lg-rimimg', `url(${im.rim})`);
     }
     const echo = st.echo && warps && !calm.matches && !bold.matches; if (st.echo) node.toggleAttribute('data-lg-echo', echo);
-    if (!(refracts || copied || echo) || calm.matches || eased(node) && !echo) {
+    if (!(refracts || copied || echo) || calm.matches) {
       node.style.removeProperty('--lg-ref'); delete node.dataset.lgHue; return;
     }
     const o = forced({ ...pre(size), ...JSON.parse(node.dataset.lgOptics || '{}') }, k);
@@ -772,7 +741,7 @@
   new MutationObserver(() => { const k = strength(document.documentElement); if (k !== was) { was = k; all.forEach(draw); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });   // --lg-strength im Betrieb geaendert
   let was = strength(document.documentElement);
   const watch = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { cache.clear(); all.forEach(draw); watch(); }, { once: true }); watch();   // Zoom, anderer Bildschirm
-  window.LiquidGlass = { init, refresh: n => { if (n) draw(n); else { rebake(); all.forEach(draw); } soon(); }, openMenu, closeMenu, get menuOpen() { return !!open && !open.closing; }, optics, refracts, mirrors, get plain() { return level; }, get warps() { return warps; } };
+  window.LiquidGlass = { init, refresh: n => { if (n) draw(n); else { rebake(); all.forEach(draw); } soon(); }, openMenu, closeMenu, get menuOpen() { return !!open && !open.closing; }, optics, refracts, mirrors, get warps() { return warps; } };
   document.documentElement.dataset.lgRefracts = refracts;
   document.readyState === 'loading' ? addEventListener('DOMContentLoaded', () => init()) : init();
 })();
